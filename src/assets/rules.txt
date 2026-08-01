@@ -1,1 +1,1 @@
-Lutris;Steam;Io.elementary.appcenter;Repoman;Com.github.donadigo.eddy;Sysmontask;Gnome-calculator;Virt-manager;Gwe;whatsdesk;Totem;steam_app_431960;
+Lutris;Steam;Io.elementary.appcenter;Repoman;Com.github.donadigo.eddy;Sysmontask;Gnome-calculator;Virt-manager;Gwe;whatsdesk;Totem;steam_app_431960;awesome;
