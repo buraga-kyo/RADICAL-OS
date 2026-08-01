@@ -3,6 +3,28 @@
 --  Átomo alvo de SIGTERM · da penna do Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DA FIGURA, TAL QUAL SE MANIFESTA NO ÉCRAN:
+--
+--     em repouso                       ao sobrevoo (mouse::enter)
+--   ┌──────────────┐                 ┌──────────────┐
+--   │              │                 │              │
+--   │    ▒▒  ▒▒    │                 │    ██  ██    │  glypho "kill"
+--   │      ▒▒      │  ← 14px         │      ██      │  em p.crit
+--   │    ▒▒  ▒▒    │  text_muted     │    ██  ██    │  cursor = "hand2"
+--   │              │                 │              │
+--   └──────────────┘                 └──────────────┘
+--   ├── 28px (mt.kill_w) ──┤          DUAS superfícies PRÉ-GUARDADAS:
+--   altura ← herdada da linha         a permuta é só troca de .image
+--   que o encerra                     (nenhuma recoloração por evento)
+--
+--   Assentado, de ordinario, ao termo de uma linha de processo:
+--
+--     ┌──────────────────────────────────────────┬────────┐
+--     │ firefox            12.4%          812 MB │   ▒▒   │  ← este átomo
+--     └──────────────────────────────────────────┴────────┘
+--
+--   Click (botão 1) ⇒ dispara on_kill. Nada mais.
+--
 -- Alvo de 28px portando, ao centro, o glypho "kill" de 14px. Ao sobrevoo, o ícone
 -- permuta de esmaecido para p.crit por meio de DOIS estados de superfície PRÉ-
 -- GUARDADOS (icon.surface) — SEM recoloração a cada sobrevoo (a qual sangrava e

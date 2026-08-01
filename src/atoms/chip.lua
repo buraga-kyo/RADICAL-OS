@@ -3,6 +3,21 @@
 --  Átomo de superfície · da penna do eminente Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DA FIGURA, TAL QUAL SE MANIFESTA NO ÉCRAN:
+--
+--        orla 1px (v500 @ chip_border)
+--        │
+--        ▼
+--      ╭───────────────────────────╮  ┬
+--      │ ·  ┌───────────────────┐ ·│  │ pad_y = 3px
+--      │    │   ‹ widget filho › │  │  ├─ raio = mt.radius_bar
+--      │ ·  └───────────────────┘ ·│  │
+--      ╰───────────────────────────╯  ┴
+--       ├──┤                   ├──┤
+--       pad_x=7px           pad_x=7px
+--
+--       fundo: v500 @ chip_bg (uma só camada pigmentada)
+--
 -- Seja dado um widget-filho qualquer. Propõe-se n'este módulo a sua inscripção
 -- em um receptáculo pilular (a "chip"): composição de UM fundo pigmentado e de
 -- UMA margem que o circumda. Tal é, na sua essencia, o objectivo da presente

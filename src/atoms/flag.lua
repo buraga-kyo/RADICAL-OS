@@ -3,6 +3,22 @@
 --  Átomo de bandeira pintada em Cairo · da penna do Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DAS FIGURAS, TAIS QUAIS SE MANIFESTAM NO ÉCRAN (24x16 px):
+--
+--     "br"                "fr"                "jp"            <alhures> = "us"
+--   ╭──────────╮        ╭──────────╮        ╭──────────╮        ╭──────────╮
+--   │▓▓▓▓╱╲▓▓▓▓│        │███░░░▒▒▒▒│        │          │        │▓▓▓▓░░░░░░│
+--   │▓▓╱░░░░╲▓▓│        │███░░░▒▒▒▒│        │    ██    │        │▓▓▓▓▓▓▓▓▓▓│
+--   │▓▓╲░●░░╱▓▓│        │███░░░▒▒▒▒│        │   ████   │        │██████░░░░│
+--   │▓▓▓▓╲╱▓▓▓▓│        │███░░░▒▒▒▒│        │    ██    │        │░░░░░░▓▓▓▓│
+--   ╰──────────╯        ╰──────────╯        ╰──────────╯        ╰──────────╯
+--   verde + losango     tres faixas         alvo + disco       7 faixas +
+--   ouro + disco azul   verticaes           carmesim ao        cantão azul
+--   ao centro           (azul/alvo/rubro)   centro             (45% x 58%)
+--
+--   Sobre toda a figura: recorte de canto arredondado dpi(4), e por remate
+--   um filete de vidro (branco @ .18) que a cinge — o brilho do pendão.
+--
 -- Propõe-se aqui a pintura, por meios geométricos, do pendão de uma nação, em
 -- rectângulo fixo de dpi(24) por dpi(16). A figura foi transcripta, ipsis litteris,
 -- do antigo world_clock.lua (a funcção make_flag_widget), e ora se consagra como

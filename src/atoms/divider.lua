@@ -3,6 +3,28 @@
 --  Átomo separador de 2px (SUNCORE HUD) · da penna do Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DA FIGURA, TAL QUAL SE MANIFESTA NO ÉCRAN:
+--
+--   ‹ variante ordinária ›  — 2px de altura, cantos em barra arredondada
+--
+--   ▐██████████████▓▓▓▓▓▓▒▒▒▒▒░░░░              ▏
+--   ├─────────────┤├─────────────┤├────────────┤
+--    accento pleno   decahimento    diáphano
+--    (parada 0)      (parada .55)   (parada 1)
+--   ├────────────── width = to.x ────────────────┤
+--
+--   ‹ variante "sunset" › — o HORIZONTE (Postulado do Poente Contido)
+--
+--   ▐██████████▓▓▓▓▓▓▓▒▒▒▒▒▒▒░░░░░               ▏
+--    violeta    magenta  laranja   diáphano
+--    glow_core  data4    data3     transparente
+--    (0)        (.45)    (.75)     (1)
+--
+--   Regiões que a régua parte:
+--       ┌ região A ┐
+--       ────────────────────────────  ← a régua
+--       └ região B ┘
+--
 -- Considere-se o problema de separar visualmente duas regiões de um panel. A
 -- solução aqui exposta, urdida por Braga Us, é uma régua de 2px pintada com um
 -- gradiente linear: do accento pleno, decahindo até ao diáphano.
