@@ -3,6 +3,22 @@
 --  Átomo de amostra chromática · da penna do Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DA FIGURA, TAL QUAL SE MANIFESTA NO ÉCRAN:
+--
+--      ╭────╮   ┬
+--      │████│   ├─ size = dpi(10)  · raio = mt.radius_chip
+--      ╰────╯   ┴
+--      ├ 10 ┤
+--      um só continente de fundo conformado — nada mais
+--
+--   O seu officio ordinario: prefixar a legenda de uma série de dados,
+--   a qual o átomo NÃO compõe (a disposição é obra da molécula glegend):
+--
+--      ╭─╮                ╭─╮                ╭─╮
+--      │█│ CPU  42%       │█│ MEM  71%       │█│ NET  3.2M
+--      ╰─╯                ╰─╯                ╰─╯
+--      data1              data2              data3
+--
 -- Um quadrículo de cor, pequeno e de cantos arredondados: UMA só primitiva do wibox
 -- (um continente de fundo conformado) mais os tokens — nenhuma lógica de disposição.
 -- Assim o concebeu Braga Us, com económica elegancia.

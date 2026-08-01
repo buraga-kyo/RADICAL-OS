@@ -3,6 +3,42 @@
 --  Átomo textual (VIOLET HUD) · da penna do Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DA FIGURA, TAL QUAL SE MANIFESTA NO ÉCRAN:
+--
+--   ┌ forced_width (facultativo) ────────────────────┐
+--   │ CARGA DO PROCESSADOR                           │  align = "left"
+--   └────────────────────────────────────────────────┘
+--   ┌────────────────────────────────────────────────┐
+--   │                    42%                         │  align = "center"
+--   └────────────────────────────────────────────────┘
+--   ┌────────────────────────────────────────────────┐
+--   │                                          3.2 M │  align = "right"
+--   └────────────────────────────────────────────────┘
+--                     ↕ valign = "center" (dflt)
+--
+--   Excedendo o vão, o texto ellipsiza pelo fim:
+--   ┌──────────────────────┐
+--   │ /usr/lib/firefox/f…  │   ellipsize = "end"
+--   └──────────────────────┘
+--
+--   Os DOIS modos, mutuamente exclusivos:
+--
+--     :set_text("42%")        → ┌─────┐   sómente .text nativo
+--                               │ 42% │   (a cor vem do papel/fonte)
+--                               └─────┘
+--
+--     :set_span("DOWN", crit) → ┌──────┐  sómente .markup, um só <span>
+--                               │ DOWN │  ← pigmentado a p.crit
+--                               └──────┘
+--
+--   Guardas: valor nulo ⇒ conserva o último (a caixa JAMAIS colapsa a vácuo);
+--   markup corrompido / UTF-8 illegítimo ⇒ recahe-se no texto simples.
+--
+--   Estado-vazio, por txt.empty("NO DATA"):
+--   ┌────────────────────────────┐
+--   │          NO DATA           │  papel "label", text_faint, versaes, centrado
+--   └────────────────────────────┘
+--
 -- O ÚNICO SENHOR DO MARKUP em toda a configuração. Uma caixa txt fixa-se OU por
 -- :set_text (texto simples) OU por :set_span (markup Pango) — nunca por ambos. Assim
 -- se torna structuralmente impossível a antiga família de collapsos do "markup=''

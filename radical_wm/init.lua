@@ -124,6 +124,7 @@ awful.screen.connect_for_each_screen(
     s.protocols_donut    = require("src.organisms.protocols_donut") { w = W236 }
     s.connections_panel  = require("src.organisms.connections_panel") { w = W300 }
     s.apps_panel         = require("src.organisms.apps_panel") { w = W300 }
+    s.downloads_panel    = require("src.organisms.downloads_panel") { w = W300 }
     s.calendar_panel     = require("src.organisms.calendar_panel") { w = W252 }
 
     -- O painel INTERNATIONAL conserva-se montado como hoje (os quatro relógios do mundo); só a
@@ -156,7 +157,7 @@ awful.screen.connect_for_each_screen(
       right_extra   = { s.systray, s.kblayout },       -- bandeja + teclado, entre o relógio e o poder
       right_widget  = s.powerbutton,                   -- o botão do poder, ao extremo direito
       system_cols  = { { s.info_panel, s.usage_panel }, { s.system_graph_panel, s.process_panel } },
-      network_cols = { { s.net_graph_panel, s.ip_panel, s.protocols_donut }, { s.connections_panel, s.apps_panel } },
+      network_cols = { { s.net_graph_panel, s.ip_panel, s.protocols_donut }, { s.connections_panel, s.apps_panel, s.downloads_panel } },
       time_cols    = { { s.calendar_panel }, { s.international_panel } },
     })
 

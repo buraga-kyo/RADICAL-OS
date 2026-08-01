@@ -3,6 +3,28 @@
 --  Átomo de imagem SVG com cache de superfícies · da penna do Doutor Braga Us
 -- ═══════════════════════════════════════════════════════════════════════════
 --
+--  ESTAMPA DA FIGURA, TAL QUAL SE MANIFESTA NO ÉCRAN:
+--
+--      ┌────────────┐  ┬
+--      │            │  │
+--      │    ▄▄▄▄    │  │
+--      │   █ ▄▄ █   │  ├─ size (dflt dpi(mt.icon_md)), quadrado
+--      │   █ ▀▀ █   │  │   forced_width = forced_height
+--      │    ▀▀▀▀    │  │   resize = true
+--      │            │  │
+--      └────────────┘  ┴
+--      ├─── size ───┤
+--
+--   Um só glypho SVG de icons/svg/<name>.svg. Duas vias de pigmento:
+--
+--     sem `color`  →  ┌──────┐   o SVG TAL QUAL, multitonal (caminho cru)
+--                     │ ▓▒░▓ │
+--                     └──────┘
+--
+--     com `color`  →  ┌──────┐   superfície recolorida e GUARDADA sob "nome|cor"
+--                     │ ████ │   (v.g. kill em repouso ▒▒ ⇄ ao sobrevoo ██ crit)
+--                     └──────┘
+--
 -- Os SVG residentes em icons/svg/ já vêm na palette violeta; usem-se TAL QUAL por
 -- defeito (omitir a cor => o imagebox carrega o caminho multitonal). Só se recolore
 -- por ESTADO (v.g. KILL -> p.crit ao sobrevoo). A funcção icon.surface memoriza a
