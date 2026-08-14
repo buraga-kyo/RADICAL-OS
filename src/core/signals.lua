@@ -232,7 +232,9 @@ client.connect_signal(
 )
 
 -- COROLLÁRIO: perdido o foco, restitue-se á bordadura a espessura e a côr NORMAES do thema
--- (o laranja em repouso do lançador, launcher_ring_hi, exarado em theme_variables). — Braga Us.
+-- — que é ora o ROXO ESCURO v900 (era o laranja em repouso do lançador). Assim a janella
+-- activa se distingue por MATIZ, e não por um degrau de brilho entre dous alaranjados que o
+-- olho não separava. Vide theme_variables.lua, Theme.border_normal. — Braga Us.
 client.connect_signal(
   "unfocus",
   function(c)

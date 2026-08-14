@@ -51,10 +51,16 @@ Theme.useless_gap_spec = dpi(8) -- a medida do kit, conservada para greppagem
 -- seriam encobertas). Nega-se-lhe, pois, a honra do enchimento: o maximizado assenta na
 -- workarea crua, exactamente entre as duas barras. — Braga Us.
 Theme.maximized_honor_padding = false
--- Sem barra-de-título: a bordadura é o único chrome. Adopta-se o LARANJA do lançador
--- (launcher_ring_hi em repouso; o foco troca p/ launcher_ring_on em signals.lua), 2px.
+-- Sem barra-de-título: a bordadura é o único chrome, donde é ella que há-de dizer QUAL
+-- janella tem o foco. Outr'ora ambos os estados eram LARANJA (launcher_ring_hi em repouso,
+-- launcher_ring_on em foco): dous alaranjados que differiam em pouco mais que o brilho, e o
+-- olho, sobre um mosaico de janellas, não achava a activa. Ora, por decreto do operador,
+-- opõem-se por MATIZ e não por brilho:
+--   § EM FOCO   : o laranja vivo do anel do lançador (launcher_ring_on) — vide signals.lua;
+--   § SEM FOCO  : o ROXO ESCURO v900, que recúa contra o fundo e nada disputa.
+-- Ambas de 2px, que mudar a espessura faria a janella saltar ao ganhar o foco.
 Theme.border_width  = dpi(2)
-Theme.border_normal = p.launcher_ring_hi
+Theme.border_normal = p.v900
 -- Theme.border_focus é applicado por intermédio de signals.lua -> p.launcher_ring_on (2px)
 Theme.border_marked = p.launcher_ring_on
 

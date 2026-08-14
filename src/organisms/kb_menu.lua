@@ -120,11 +120,14 @@ return function(s)
     border_width = dpi(mt.border_panel),
     border_color = p.line_base,
     shape        = function(cr, w, h) gears.shape.rounded_rect(cr, w, h, dpi(mt.radius_panel)) end,
-    -- COLLOCAÇÃO do popup: ancorado ao alto e á direita (top_right), logo abaixo
-    -- da barra. Os deslocamentos são grandezas ajustadas á mão, visto não haver
-    -- symbolo métrico que lhes sirva com a devida exactidão.
+    -- COLLOCAÇÃO do popup: ancorado ao BAIXO e á direita (bottom_right), logo ACIMA da
+    -- barra — que se mudou do alto para o rodapé, levando consigo a pílula do teclado que
+    -- este menu serve. O deslocamento horizontal (255) é grandeza ajustada á mão, visto
+    -- não haver symbolo métrico que lhe sirva com a devida exactidão; o vertical deriva-se
+    -- da altura da barra. — Braga Us.
     placement    = function(c)
-      awful.placement.align(c, { position = "top_right", margins = { right = dpi(255), top = dpi(60) } })
+      awful.placement.align(c, { position = "bottom_right",
+        margins = { right = dpi(255), bottom = dpi(mt.topbar_h) + dpi(8) } })
     end,
     widget = {
       title_band { text = "KEYBOARD LAYOUT", width = dpi(mt.panel_w_sm) },

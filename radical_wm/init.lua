@@ -105,8 +105,14 @@ awful.screen.connect_for_each_screen(
     s.padding = -2 * g
   end
 
+  -- UMA SÓ ÁREA DE TRABALHO ao arranque (decreto do operador): as demais se accrescentam
+  -- á medida da necessidade, pelo botão ADD (+) da concha de governo — vide
+  -- src/organisms/tag_controls.lua, que as nomeia "NEW" e as elege incontinenti. As
+  -- quatro de outr'ora (VIBE-STUDING, GHOST-SIGN, NEW-ICHIMOKU) sahem d'aqui.
+  -- NOTA: mappings/bind_to_tags.lua segue a atar as teclas de 1 a 9; premir uma que não
+  -- exista é inócuo, donde nada carece de emenda alli.
   awful.tag(
-    { "PLANO-WEB3", "VIBE-STUDING", "GHOST-SIGN", "NEW-ICHIMOKU" },
+    { "PLANO-WEB3" },
     s,
     user_vars.layouts[1] -- suit.tile (was [12] = suit.magnifier)
   )
@@ -141,6 +147,9 @@ awful.screen.connect_for_each_screen(
     -- ANTES das abas de área de trabalho (decreto do operador). Vai por opts.left_lead.
     s.layout_box   = require("src.organisms.layout_list")(s)
     s.tag_controls = require("src.organisms.tag_controls")(s)
+    -- LOZANGOS DE TELEMETRIA: a fita CPU·MEM·SSD·HD·GPU·WWW que supersede a MonitorBar do
+    -- rodapé. Só rótulos; acendem-se ao attingir-se o limiar de user_vars.telemetry.
+    s.monitor_chips = require("src.organisms.monitor_chips")(s)
     s.powerbutton  = require("src.molecules.power")()
     s.systray      = require("src.organisms.systray")(s)
     s.kblayout     = require("src.molecules.kblayout")(s)
@@ -192,6 +201,7 @@ awful.screen.connect_for_each_screen(
     require("src.organisms.control_center")(s, {
       left_lead     = s.layout_box,                    -- o guia de leiautes, ANTES das abas
       left_widgets  = { s.taglist, s.tag_controls },   -- secção esquerda da wibar (a tagctl encaixa -22)
+      left_chips    = s.monitor_chips,                 -- a fita de telemetria, APÓS a concha
       center_widget = s.tasklist,                      -- CENTRO: a fita de programmas abertos (tasklist)
       right_extra   = { s.systray, s.kblayout },       -- bandeja + teclado, entre o relógio e o poder
       right_widget  = s.powerbutton,                   -- o botão do poder, ao extremo direito
@@ -203,8 +213,10 @@ awful.screen.connect_for_each_screen(
     -- ----- LANÇADOR: botão GIF circular ao canto inferior-direito e menu de programmas -----
     s.app_launcher = require("src.organisms.app_launcher")(s)
 
-    -- ----- MONITORBAR: doca de telemetria perenne ao rodapé (vide DESIGN_SYSTEM §7.3.1) -----
-    s.monitor_bar = require("src.organisms.monitor_bar")(s)
+    -- (A MONITORBAR do rodapé foi EXTINCTA por decreto do operador: a sua telemetria vive
+    --  ora nos lozangos da barra de cima, supra, e o manuscripto retirou-se a src/_attic/.
+    --  Com ella se foram quatro line_graph, o relógio de 1s, o pulso REC de 1,4s, os
+    --  invólucros de ping e ss, e a reserva de workarea do rodapé.)
   end
 end
 )

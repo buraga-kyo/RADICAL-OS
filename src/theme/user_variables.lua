@@ -32,7 +32,11 @@ user_vars = {
     awful.layout.suit.corner.se,
     awful.layout.suit.magnifier,
     awful.layout.suit.max,
-    awful.layout.suit.max.fullscreen,
+    -- (awful.layout.suit.max.fullscreen RETIRADO por decreto do operador. Era o único
+    --  leiaute que suprimia as barras — os clientes tomavam o écran inteiro, ignorando os
+    --  struts —, donde girar a roda do guia de disposições fazia a barra desapparecer sem
+    --  aviso. O suit.max, que fica, dá a janella cheia RESPEITANDO a workarea. Nota: o
+    --  glypho "fullscreen.svg" do layout_list fica órphão, e é inócuo.)
     awful.layout.suit.spiral.dwindle,
   },
 
@@ -50,6 +54,24 @@ user_vars = {
   network = {
     wlan = "",
     ethernet = "eno1"
+  },
+
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DOS LOZANGOS DE TELEMETRIA da barra superior (CPU · MEM · SSD · HD · GPU · WWW).
+  -- Vide src/organisms/monitor_chips.lua. Aqui se declara SÓ o que é preferência ou
+  -- inventário do hardware d'esta machina — nada de côres nem de medidas.
+  -- ─────────────────────────────────────────────────────────────────────────
+  telemetry = {
+    alert_pct = 80,      -- limiar do alerta: d'aqui para cima o lozango acende
+    heavy_every = 6,     -- de quantos em quantos tiques se pedem as sondas CARAS (df,
+                         -- nvidia-smi). A 5s de intervallo, isto dá meio minuto — folgado
+                         -- para a occupação de disco, que não se move, e assaz para a GPU.
+    ssd_mount = "/",     -- o NVMe (nvme0n1, LVM sobre dm_crypt): a raiz do systema
+    hd_mount = "/opt/project-nomad",  -- o disco ROTATIVO (sda1). Ponha-se nil não havendo
+                                      -- disco rotativo: o lozango HD nem se ergue.
+    -- link_mbps: nil => lê-se /sys/class/net/<iface>/speed em tempo de execução (aqui a
+    -- negociação dá 100 Mb/s, não 1000). Declare-se um número para o fixar á mão.
+    link_mbps = nil,
   },
 
   -- Estabeleça-se a fonte segundo este formato:
@@ -138,7 +160,11 @@ user_vars = {
     -- Botões de troca entre frescura e allocação, antes cravados no corpo dos
     -- organismos. Emende-se AQUI, e em nenhum outro logar (vide o POSTULADO).
     memory = {
-      monitor_interval = 1,   -- segundos entre amostras da MonitorBar (era cravado em monitor_bar.lua:59)
+      monitor_interval = 1,   -- ÓRPHÃO: a MonitorBar retirou-se ao _attic. Sem consumidor vivo.
+      chips_interval = 5,     -- segundos entre amostras dos lozangos de telemetria da barra.
+                              -- Cinco, e não um: o lozango é signal BINÁRIO (passou dos 80% ou
+                              -- não), e para isso a frescura de um segundo é desperdício de
+                              -- fork. Um tique = UM invólucro de shell, e nada mais.
       gif_stride = 2,         -- guarda-se 1 quadro em cada N do GIF do lançador. 150 quadros a
                               -- 110x110 ARGB pesam 7,3 MiB residentes PARA SEMPRE; com stride 2
                               -- ficam 75 (-3,6 MiB) e o intervalo dobra, de sorte que a duração

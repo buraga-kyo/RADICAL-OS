@@ -14,6 +14,7 @@
 -- Das bibliothecas do Awesome (dependências importadas por Braga Us).
 local awful      = require("awful")
 local p          = require("src.theme.palette")
+local mt         = require("src.theme.metrics")   -- p/ a altura da barra, de que a collocação deriva
 local dpi        = require("beautiful").xresources.apply_dpi
 local gears      = require("gears")
 local naughty    = require("naughty")
@@ -448,7 +449,7 @@ return function(s)
     visible = false,
     screen = s,
     placement = function(c) awful.placement.align(c,
-        { position = "top_right", margins = { right = dpi(305), top = dpi(60) } })
+        { position = "bottom_right", margins = { right = dpi(305), bottom = dpi(mt.topbar_h) + dpi(8) } })
     end,
     shape = function(cr, width, height)
       gears.shape.rounded_rect(cr, width, height, 12)
@@ -712,7 +713,7 @@ return function(s)
             })
           else
             awful.placement.align(volume_controller_container,
-              { position = "top_right", margins = { right = dpi(305), top = dpi(60) } })
+              { position = "bottom_right", margins = { right = dpi(305), bottom = dpi(mt.topbar_h) + dpi(8) } })
           end
           awful.placement.no_offscreen(volume_controller_container)
         end

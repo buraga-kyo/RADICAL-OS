@@ -41,11 +41,24 @@ local function chevron_seg(args)
   local pad_l      = args.pad_l or (tip + dpi(8))
   local pad_r      = args.pad_r or (tip + dpi(8))
 
-  -- paletas (kit .tag): repouso vs aceso (== tag seleccionada).
-  local EDGE_REST, EDGE_ON = p.glow_soft, p.glow_ice
+  -- paletas (kit .tag): repouso vs aceso (== tag seleccionada). AMBOS os estados admittem
+  -- ora substituição — `args.fill_on`/`args.edge_on` para o ACESO, `args.edge_off` para a
+  -- orla de REPOUSO —, de sorte que um consumidor vista o segmento com outra libré sem se
+  -- forjar molécula nova. V.g. os lozangos de telemetria: ao alerta tomam o HORIZONTE da
+  -- aba eleita por enchimento, e em repouso o MESMO horizonte por orla. — Braga Us.
+  -- Sub-funcção: admitte tanto uma côr (cadeia) quanto um descriptor { stops = … }, que se
+  -- verte em gradiente vertical na altura verdadeira do segmento.
+  local function libre(v, fallback)
+    if v == nil then return fallback end
+    if type(v) == "table" and v.stops then return vgrad(height, v.stops) end
+    return v
+  end
+  local EDGE_REST = libre(args.edge_off, p.glow_soft)
+  local EDGE_ON   = libre(args.edge_on, p.glow_ice)
   local FILL_REST = vgrad(height, { { 0, p.v700 }, { 0.6, p.v800 }, { 1, p.v900 } })
   -- Aceso rebaixado UM degrau: o conteúdo v50/glow_ice ganha contraste sobre o violeta.
-  local FILL_ON   = vgrad(height, { { 0, p.v500 }, { 0.6, p.v700 }, { 1, p.v800 } })
+  local FILL_ON   = libre(args.fill_on,
+    vgrad(height, { { 0, p.v500 }, { 0.6, p.v700 }, { 1, p.v800 } }))
 
   -- fórma — TRÊS variantes da aresta OPPOSTA á ponta (vide shapes.powerline):
   --   flat=true      -> aresta PLANA (a «bunda plana»): o segmento que ABRE a fita e cuja

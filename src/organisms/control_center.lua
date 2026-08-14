@@ -22,6 +22,7 @@
 --   return function(s, opts) ... end
 --     opts.left_lead    = layout_box                 -> o guia de leiautes, ANTES das abas
 --     opts.left_widgets = { taglist, tag_controls }  -> a secção esquerda (tagctl encaixa -tuck)
+--     opts.left_chips   = monitor_chips              -> os lozangos de telemetria, APÓS a concha
 --     opts.right_extra  = { systray, kblayout }       -> apostos entre o relógio e o poder
 --     opts.right_widget = power                        -> o botão do poder, ao extremo direito
 --     opts.system_cols  = { {painel,...}, {painel,...} } -> dashboard SYSTEM  (listas-de-colunas)
@@ -140,6 +141,23 @@ return function(s, opts)
       opts.left_widgets[2], left = -dpi(mt.tagctl_tuck), widget = wibox.container.margin,
     })
   end
+  -- Os LOZANGOS DE TELEMETRIA vêm APÓS a concha de governo, e vêm ENCASTRADOS n'ella —
+  -- não separados por gap, que o operador reprovou o ar de «peça de outro systema».
+  -- A LEI É A MESMA DA FITA TODA: sobreposição negativa + inversão da ordem de pintura.
+  -- Ora a concha remata em CHANFRO, e não em ponta; d'onde o encaixe se faz ao modo da
+  -- própria concha sob a última aba — o vizinho RECÚA e o de cima cobre-lhe a orla:
+  --   § os lozangos recúam chips_tuck px, metendo-se SOB a concha;
+  --   § a inversão desta fila põe a concha a pintar POR CIMA dos lozangos (elles são o
+  --     último membro, logo o PRIMEIRO a pintar), donde nenhum pixel de fundo transparece
+  --     na costura — o que se vê é a aresta chanfrada da concha assentada sobre o
+  --     enchimento do primeiro lozango, exactamente como a ponta da aba assenta na concha.
+  -- O primeiro lozango conserva a aresta ESQUERDA PLANA (nada tem que receber), e é ella
+  -- que o chanfro recobre. — Braga Us.
+  if opts.left_chips then
+    left_section:add(wibox.widget {
+      opts.left_chips, left = -dpi(mt.chips_tuck), widget = wibox.container.margin,
+    })
+  end
   do
     -- captura o :layout nativo ANTES de o ensombrar (get_miss resolve p/ o método da classe)
     local native_layout = left_section.layout
@@ -239,12 +257,15 @@ return function(s, opts)
     right  = 0,
     widget = wibox.container.margin,
   }
-  -- Filete de 1px no RODAPÉ (kit .topbar border-bottom:1px line-base) — espelho do padrão que
-  -- a monitor_bar usa no topo. O align.vertical fixa a linha ao pé e deixa o miolo expandir.
+  -- Filete de 1px no TOPO (era no rodapé, ao tempo em que a barra coroava o écran). A barra
+  -- mudou-se para baixo: ora é a orla SUPERIOR que encara os clientes, e é ella que há-de
+  -- levar a linha — do contrário o filete jazeria contra a borda do écran, onde ninguém o
+  -- vê, e o encontro com as janellas ficaria sem remate. O align.vertical prega a linha ao
+  -- alto (primeiro membro) e deixa o miolo expandir. — Braga Us.
   local bar_widget = wibox.widget {
-    nil,
-    bar_inner,
     { forced_height = dpi(1), bg = p.line_base, widget = wibox.container.background },
+    bar_inner,
+    nil,
     layout = wibox.layout.align.vertical,
   }
 
@@ -315,16 +336,20 @@ return function(s, opts)
     end
   end
 
-  -- Collocações (kit `.popup`): SYSTEM/NETWORK ancoram-se ao FUNDO, abrindo para cima (acima da
-  -- MonitorBar de 80px, com folga de 10); TIME desce do canto superior-direito, sob a datepill.
+  -- Collocações (kit `.popup`). TODAS ancoram ora ao FUNDO, pois é ao fundo que a barra
+  -- assenta e é d'ella que os painéis nascem: SYSTEM/NETWORK sobem do meio, e TIME sobe do
+  -- canto inferior-direito, SOBRE a pílula da data que o abre (outr'ora descia do canto
+  -- superior-direito, quando a barra coroava o écran). A folga mede-se da orla do écran,
+  -- donde se lhe somma a altura da barra. — Braga Us.
+  local BAR_CLEAR = dpi(mt.topbar_h)
   local dash_system  = make_dashboard(opts.system_cols, function(c)
-    awful.placement.bottom(c, { margins = { bottom = dpi(mt.mon_h) + dpi(10) } })
+    awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
   end)
   local dash_network = make_dashboard(opts.network_cols, function(c)
-    awful.placement.bottom(c, { margins = { bottom = dpi(mt.mon_h) + dpi(10) } })
+    awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
   end)
   local dash_time    = make_dashboard(opts.time_cols, function(c)
-    awful.placement.top_right(c, { margins = { top = dpi(mt.topbar_h) + dpi(8), right = dpi(8) } })
+    awful.placement.bottom_right(c, { margins = { bottom = BAR_CLEAR + dpi(8), right = dpi(8) } })
   end)
 
   local dashboards = {
@@ -392,15 +417,18 @@ return function(s, opts)
   -- (a data agora é um chevron_seg com on_click próprio — ver right_section)
 
   ----------------------------------------------------------------------------------------
-  -- A BARRA — UMA awful.wibar full-width, rasa (26px), assente flush ao alto. Reserva a área
-  -- de trabalho por si (struts automáticos), donde some o antigo hack de :struts manual. Fundo
-  -- base @80% (kit .topbar). Salvaguarda contra duplicata na recarga via s._top_bar.
+  -- A BARRA — UMA awful.wibar full-width, rasa, assente flush ao RODAPÉ (decreto do
+  -- operador: era ao alto). Reserva a área de trabalho por si (struts automáticos), donde
+  -- some o antigo hack de :struts manual — e, mudando-se `position`, a reserva muda de
+  -- flanco por conta própria: os clientes passam a encostar no TOPO do écran e a parar no
+  -- alto d'esta barra. Fundo base @80% (kit .topbar). Salvaguarda contra duplicata na
+  -- recarga via s._top_bar (o nome do campo conserva-se, por não valer a pena migrá-lo).
   ----------------------------------------------------------------------------------------
   if s._top_bar then s._top_bar.visible = false end
   local bar = awful.wibar {
     screen   = s,
-    position = "top",
-    height   = dpi(mt.topbar_h),       -- barra de cima (topbar_h=19, metade da altura de outr'ora, a pedido); struts automáticos
+    position = "bottom",
+    height   = dpi(mt.topbar_h),       -- barra principal (topbar_h=19, metade da altura de outr'ora); struts automáticos
     bg       = p.a(p.base, p.alpha.bar), -- .topbar bg = base @ 80%
     ontop    = false,
     widget   = bar_widget,

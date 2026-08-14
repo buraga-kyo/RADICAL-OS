@@ -31,10 +31,26 @@ local BTN_CHAMFER = shapes.chamfer(dpi(mt.tagctl_btn_chamfer), { tl = true, tr =
 -- Fórma da concha (kit .tagctl clip-path): chanfro de 7px em tr + br; esquerda plana.
 local SHELL = shapes.chamfer(dpi(mt.chamfer), { tl = false, tr = true, br = true, bl = false })
 
+-- ── DAS MEDIDAS DERIVADAS (Braga Us) ────────────────────────────────────────
+-- INNER_H é a altura ÚTIL da concha: a fita rasa menos as duas arestas de 1px. BTN é o
+-- lado do botão, DERIVADO da folga (e não cravado): INNER_H − 2·pad, em pixels já
+-- convertidos — donde a folga acima e abaixo é EXACTAMENTE pad, a qualquer dpi, sem
+-- restos de divisão. A faixa de perigo toma a altura PLENA (INNER_H), colando no alto e
+-- no baixo, conforme o decreto do operador.
+local INNER_H = dpi(mt.topbar_row_h) - 2 * dpi(mt.tagctl_edge)
+local BTN     = INNER_H - 2 * dpi(mt.tagctl_btn_pad)
+-- E o ÍCO deriva do botão, pela mesma razão. LEMMA DA COERÊNCIA DAS MEDIDAS (Braga Us):
+-- misturar medida DERIVADA (o botão) com medida CRÚA (o íco, tagctl_btn_icon=9) é convidar
+-- a que uma cresça mais que a outra a algum dpi — e foi o que se deu em prova sobre écran
+-- de 81 dpi: BTN cahiu a 7px e o íco, crú, subiu a 8px; maior que o botão que o havia de
+-- conter, o glypho ficou recortado a NADA, e os quatro botões appareceram VAZIOS. Derivado,
+-- o íco é sempre menor que o botão, a qualquer dpi. Q.E.D.
+local ICON    = math.max(1, BTN - dpi(2))
+
 -- Gradiente vertical dos botões, urdido por Braga Us. Domínio: as duas côres-extremo.
 -- Contra-domínio: a descripção de padrão linear que o wibox verte por gears.color.
 local function btn_grad(a, b)
-  return { type = "linear", from = { 0, 0 }, to = { 0, dpi(mt.tagctl_btn_h) }, stops = { { 0, a }, { 1, b } } }
+  return { type = "linear", from = { 0, 0 }, to = { 0, BTN }, stops = { { 0, a }, { 1, b } } }
 end
 -- Vestidos com o HORIZONTE (decreto do operador): repouso = poente apagado
 -- (deep, tinta clara); hover = horizonte VIVO (tinta escura — inversão);
@@ -55,7 +71,7 @@ local function make_button(icon_name, action)
   local img_hover = icon.surface(icon_name, p.v975)     -- tinta escura sobre o horizonte vivo
   local ib = wibox.widget {
     image = img_rest, resize = true,
-    forced_width = dpi(mt.tagctl_btn_icon), forced_height = dpi(mt.tagctl_btn_icon),
+    forced_width = ICON, forced_height = ICON,   -- medida DERIVADA do botão (vide ICON, supra)
     widget = wibox.widget.imagebox,
   }
   local b = wibox.widget {
@@ -69,8 +85,8 @@ local function make_button(icon_name, action)
     },
     bg            = BTN_REST,
     shape         = BTN_CHAMFER,
-    forced_width  = dpi(mt.tagctl_btn_w),
-    forced_height = dpi(mt.tagctl_btn_h),
+    forced_width  = BTN,   -- quadrado, de lado DERIVADO (vide INNER_H/BTN, supra)
+    forced_height = BTN,
     -- box-shadow inset: 1px de alvo no topo (glow_ice@.35) + 1px de sombra na base (bevel_lo@.6).
     bgimage = function(_, cr, w, h)
       local r, g, bl = p.rgb(p.glow_ice)
@@ -142,10 +158,13 @@ return function(s)
     end
   end)
 
-  -- Faixa de perigo (kit .tagctl__haz) — 7x14, paralelogramo, listras a 45º glow_core/bevel_lo.
+  -- Faixa de perigo (kit .tagctl__haz) — paralelogramo de listras a 45º. Ora MAIS FINA
+  -- (haz_w) e de altura PLENA (INNER_H): cola-se ao alto e ao baixo do miolo, por decreto
+  -- do operador. É ella, sendo a peça mais alta da fileira, que fixa a altura da fila —
+  -- donde os botões, cada um em seu invólucro de centragem, se centram contra a faixa.
   local haz = wibox.widget {
     bg = p.transparent,
-    forced_width = dpi(mt.haz_w), forced_height = dpi(mt.haz_h),
+    forced_width = dpi(mt.haz_w), forced_height = INNER_H,
     shape = function(cr, w, h) -- clip kit: polygon(2px 0, 100% 0, calc(100%-2px) 100%, 0 100%)
       cr:move_to(dpi(2), 0); cr:line_to(w, 0); cr:line_to(w - dpi(2), h); cr:line_to(0, h); cr:close_path()
     end,
@@ -156,9 +175,20 @@ return function(s)
     widget = wibox.container.background,
   }
 
-  -- Fileira do conteúdo (kit ordena [haz][+][-][‹][›]), afastada de tagctl_gap (5).
+  -- LEMMA DO INVÓLUCRO DE CENTRAGEM (Braga Us). O `fixed.horizontal` entrega a cada filho
+  -- a altura PLENA da fila e o assenta em y=0 — isto é, ALINHA-OS AO TOPO. Ora, sendo a
+  -- faixa de perigo agora de altura plena, ella fixa a fila em INNER_H, e os botões
+  -- (menores) encostariam ao alto. Envolve-se pois cada botão n'um align.vertical de
+  -- expand="none", que lhe dá a altura natural e o assenta em y=(H−h)/2. Q.E.D.
+  local function vcenter(w)
+    return wibox.widget { nil, w, nil, expand = "none", layout = wibox.layout.align.vertical }
+  end
+
+  -- Fileira do conteúdo (kit ordena [haz][+][-][‹][›]), afastada de tagctl_gap.
   local content_row = wibox.widget {
-    haz, add_button, remove_button, move_left_button, move_right_button,
+    haz,
+    vcenter(add_button), vcenter(remove_button),
+    vcenter(move_left_button), vcenter(move_right_button),
     spacing = dpi(mt.tagctl_gap),
     layout  = wibox.layout.fixed.horizontal,
   }
@@ -167,12 +197,10 @@ return function(s)
   -- a malha hexagonal (::mesh) e o filete de brilho no topo (::after) pintados por bgimage.
   local inner = wibox.widget {
     {
-      -- Fileira CENTRADA na concha por align.vertical + expand="none", e NÃO por
-      -- container.place: o valign do `place` mostrou-se infiel neste aninhamento (a fileira
-      -- assentava no TOPO, donde os ícos «colados na margem superior» de que se queixou o
-      -- operador). O align.vertical dá ao membro do meio a sua altura natural e o assenta
-      -- em y=(H−h)/2 por construcção. — Braga Us.
-      { nil, content_row, nil, expand = "none", layout = wibox.layout.align.vertical },
+      -- A fileira PREENCHE o miolo (a faixa de perigo cola no alto e no baixo); a centragem
+      -- de cada botão faz-se dentro d'ella, por invólucro (vide `vcenter`, supra) — e não
+      -- aqui, que centrar a fileira inteira impediria a faixa de tocar as duas orlas.
+      content_row,
       left = dpi(mt.tagctl_pad_l), right = dpi(mt.tagctl_pad_r), -- 31 / 13 (a esquerda recebe a ponta da aba)
       widget = wibox.container.margin,
     },
@@ -181,10 +209,12 @@ return function(s)
     bgimage = function(_, cr, w, h)
       -- ::mesh — malha hexagonal ténue (alpha .12 * opacity .5 = .06).
       shapes.hex_mesh(cr, w, h, { color = p.glow_core, alpha = 0.06, spacing = dpi(6) })
-      -- ::after — filete de brilho no topo, 1.5px: um mini-HORIZONTE magenta→laranja→ø.
+      -- ::after — filete de brilho no topo: um mini-HORIZONTE magenta→laranja→ø. Cae de
+      -- 1.5px a tagctl_filet(1): a 1.5 elle consumia toda a folga acima dos botões, e o
+      -- olho lia-os por «colados na margem de cima» ainda estando centrados. — Braga Us.
       cr:set_source(gears.color { type = "linear", from = { 0, 0 }, to = { w, 0 },
         stops = { { 0, p.data4 }, { 0.55, p.data3 }, { 1, p.a(p.data3, 0) } } })
-      cr:rectangle(0, 0, w, dpi(1.5)); cr:fill()
+      cr:rectangle(0, 0, w, dpi(mt.tagctl_filet)); cr:fill()
     end,
     widget = wibox.container.background,
   }

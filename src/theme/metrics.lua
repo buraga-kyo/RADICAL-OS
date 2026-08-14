@@ -37,14 +37,30 @@ return {
   -- outr'ora (38 -> 19) e o rodapé de telemetria IGUALA-A (80 -> 19), agora que a
   -- fita "REC · LIVE TELEMETRY" foi supprimida. Todo o miolo (tags, concha, ícones,
   -- bandeja, módulos da doca) reescala-se por estes tokens. — Braga Us.
-  mon_h = 19,                           -- rodapé: MESMA altura da barra de cima (era 80)
+  -- A DOCA DE RODAPÉ FOI EXTINCTA (decreto do operador): a telemetria mudou-se para os
+  -- lozangos da barra de cima (src/organisms/monitor_chips.lua) e o monitor_bar retirou-se
+  -- ao _attic. Conserva-se o token a ZERO — e não se apaga — pois d'elle derivam ainda as
+  -- ancoragens de quem media a sua altura: a collocação dos dashboards e a do lançador
+  -- orbital (e a altura da sua barra de busca). A zero, todos assentam no rodapé do écran.
+  mon_h = 0,
   mon_h_spec = 80,                      -- a medida do kit, conservada para greppagem
-  topbar_h    = 19,                     -- altura da barra de CIMA (metade de 38, a pedido)
-  topbar_row_h = 18,                    -- altura ÚTIL do miolo (topbar_h menos o filete de 1px do rodapé)
+  -- ADVERTÊNCIA DE NOME (Braga Us): a barra MUDOU-SE PARA O RODAPÉ (position="bottom", por
+  -- decreto do operador), mas o prefixo `topbar_` conserva-se em todos estes tokens — que
+  -- renomeá-los tocaria seis manuscriptos sem alterar um pixel, e o nome já se lê por «a
+  -- barra principal». Onde a POSIÇÃO importa (as ancoragens dos popups), o logar de uso o
+  -- diz por extenso. O filete de 1px, que era a orla INFERIOR, passou á SUPERIOR: é ella
+  -- que ora encara os clientes.
+  topbar_h    = 19,                     -- altura da barra principal (metade de 38, a pedido)
+  topbar_row_h = 18,                    -- altura ÚTIL do miolo (topbar_h menos o filete de 1px)
   topbar_icon = 13,                     -- ícone dos widgets da barra de cima (tag/app/power/kb/leiaute)
   topbar_tray = 14,                     -- base_size dos ícones da systray (+2+2 de margem = 18 = topbar_row_h)
   topbar_tray_pad = 2,                  -- margem em redor da bandeja (era 6: estourava a fita rasa)
   topbar_gap = 6,                        -- intervallo entre peças avulsas da barra (guia de leiautes ↔ abas)
+  -- ENCAIXE dos lozangos de telemetria SOB a concha de governo. Mede-se pelo CHANFRO da
+  -- concha (mt.chamfer = 5), que é a sua aresta direita, mais 2px de sobra — de sorte que o
+  -- chanfro assente inteiro sobre o enchimento do primeiro lozango e nenhum pixel de fundo
+  -- transpareça na costura. É o análogo de tagctl_tuck (que mede pela PONTA da aba, T+2).
+  chips_tuck = 7,
   row_h = 18, row_header_h = 16, row_gap = 2, visible_rows = 6,
 
   -- Listas e rolagem (scroll) -------------------------------------------
@@ -100,10 +116,21 @@ return {
   -- Assim a ponta da última aba (T = 8) entra na concha com 2px de sobra, e a
   -- guarnição esquerda (tuck + 10) deixa 10px VISÍVEIS antes da faixa de perigo.
   tagctl_h = 19, tagctl_pad_l = 20, tagctl_pad_r = 10, tagctl_gap = 4,
-  -- Botões de 12 (não 14) n'um miolo de 16: deixam 2px de folga em CIMA e em BAIXO. A 14
-  -- encostavam no filete superior da concha (a folga de 1px não se lê como folga).
-  tagctl_edge = 1, tagctl_tuck = 10, tagctl_btn_w = 12, tagctl_btn_h = 12,
-  tagctl_btn_chamfer = 3, tagctl_btn_icon = 9, haz_w = 7, haz_h = 12, haz_band = 2,
+  -- LEMMA DA CENTRAGEM EXACTA DO BOTÃO (Braga Us). Cravar a altura do botão em número
+  -- CRÚ e esperar que ella se centre é fiar-se no resto de uma divisão que o dpi torna
+  -- imprevisível: com o factor 1,1375 d'este écran, dpi(12)=13 n'um miolo de dpi(16)=18,
+  -- donde 5 pixels de folga que não se partem ao meio — 2 em cima, 3 em baixo — e, sendo
+  -- os 2 de cima occupados pelo FILETE de brilho da concha, o botão parecia COLADO ao
+  -- alto. Ora não se declara mais a altura: DERIVA-SE ella da folga, em pixels já
+  -- convertidos —  btn = inner_px − 2·pad_px  —, donde a centragem é exacta por
+  -- construcção, a qualquer dpi. Vide tag_controls.lua. Q.E.D.
+  tagctl_edge = 1, tagctl_tuck = 10, tagctl_btn_pad = 3,
+  tagctl_btn_chamfer = 3, tagctl_btn_icon = 9,   -- ÓRPHÃO: o íco deriva-se do botão (tag_controls ICON)
+  tagctl_filet = 1,                     -- filete de brilho no topo da concha (era 1.5: dominava a folga)
+  -- A faixa de perigo: MAIS FINA e de altura PLENA (cola no alto e no baixo do miolo),
+  -- a pedido do operador. A altura já não é token — deriva-se do miolo em tag_controls.
+  haz_w = 5, haz_band = 2,
+  tagctl_btn_w = 12, tagctl_btn_h = 12, -- ÓRPHÃOS (a medida deriva-se); conservam-se por documento
 
   -- Fita de lozangos (kit .seg / .lozstrip = 24px; NÃO o token stale lozenge_h=20) --
   -- Fita de programmas / lozangos: guarnição = T(8) + G(8); o PRIMEIRO leva G = 10,

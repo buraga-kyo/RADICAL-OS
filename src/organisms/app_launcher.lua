@@ -578,12 +578,15 @@ return function(s)
   -- invisível pode não ter a sua collocação applicada, e então host.x/host.y valeriam 0 —
   -- d'onde o balão do foco e a barra de busca (ambos ancorados em host.x+CX, host.y+CY)
   -- pousariam na quina da tela á PRIMEIRA abertura. Reinvoca-se, pois, ao mostrar-se.
-  -- kit .launcher: bottom = mon-h + 18, right = 18 — medidos á ORLA do hub. Como a quina do
-  -- canvas fica HUB_EDGE_GAP(=6px) além da orla, desconta-se essa folga das margens do canvas,
-  -- de sorte que o hub suba launcher_edge acima da monitorbar e diste o mesmo da direita.
+  -- kit .launcher: bottom = <altura da barra do rodapé> + 18, right = 18 — medidos á ORLA do
+  -- hub. Como a quina do canvas fica HUB_EDGE_GAP(=6px) além da orla, desconta-se essa folga
+  -- das margens do canvas, de sorte que o hub suba launcher_edge acima da barra e diste o
+  -- mesmo da direita. NOTA (Braga Us): o token era mt.mon_h, a doca de telemetria que
+  -- occupava o rodapé; extincta ella e mudada a barra principal para baixo, é a altura
+  -- D'ESTA (mt.topbar_h) que o hub há-de vencer.
   local function place_host(d)
     awful.placement.bottom_right(d, { margins = {
-      bottom = dpi(mt.mon_h) + dpi(mt.launcher_edge) - HUB_EDGE_GAP,
+      bottom = dpi(mt.topbar_h) + dpi(mt.launcher_edge) - HUB_EDGE_GAP,
       right  = dpi(mt.launcher_edge) - HUB_EDGE_GAP,
     } })
   end
@@ -714,10 +717,13 @@ return function(s)
   -- recolhe. Assim o operador acha depressa o programa sem girar toda a roda. — Braga Us.
   -- Dimensões da barra: LARGA (≈ metade da tela, search_w_pct%), corpo na banda de BAIXO e
   -- cauda que SOBE pela direita até cravar no hub. A ALTURA deriva-se — é a distância do
-  -- centro do hub (onde a ponta (w, 0) se ancora) ao topo da monitorbar: assim os DOIS
-  -- extremos ficam pinados por construção (ponta no hub; base COLADA na monitorbar), e
-  -- seguem sós qualquer mudança de mon_h/launcher_edge. A conta, em espelho da collocação
-  -- do host: folga sob o host (launcher_edge − HUB_EDGE_GAP) + ponta→base do canvas (CANVAS − CY).
+  -- centro do hub (onde a ponta (w, 0) se ancora) ao TOPO DA BARRA do rodapé: assim os DOIS
+  -- extremos ficam pinados por construção (ponta no hub; base COLADA na barra), e seguem sós
+  -- qualquer mudança de altura da barra ou de launcher_edge. A conta, em espelho da
+  -- collocação do host: folga sob o host (launcher_edge − HUB_EDGE_GAP) + ponta→base do
+  -- canvas (CANVAS − CY). Note-se que ella NÃO menciona a altura da barra: essa já está
+  -- embutida na collocação do host, donde a derivação sobreviveu intacta á mudança da
+  -- doca de telemetria para a barra principal. — Braga Us.
   local SEARCH_BODY_H   = dpi(mt.search_body_h)
   local SEARCH_TAIL     = dpi(mt.search_tail)
   local SEARCH_POPUP_W  = math.floor((mt.search_w_pct / 100) * s.geometry.width)
