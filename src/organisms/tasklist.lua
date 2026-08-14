@@ -52,14 +52,14 @@ end
 -- parâmetros ociosos ("_") e a colleção de clientes. Effeito: reordena os segmentos
 -- REAPROVEITADOS — a cada cliente muta-se ícone, nome, fóco, botões, balão e posição
 -- (o 1º recebe :set_first(true), vértice convexo; os demais, entalhe socket). A
--- sobreposição de -12px (mt.powerline_tip) fixa-se por :set_spacing. Devolve o widget.
+-- sobreposição de −T (mt.powerline_tip) fixa-se por :set_spacing. Devolve o widget.
 local list_update = function(widget, buttons, _, _, objects)
   if not unmanage_wired then
     unmanage_wired = true
     client.connect_signal("unmanage", function(c) segs[c] = nil end)
   end
   widget:reset()
-  widget:set_spacing(-dpi(mt.powerline_tip))   -- -12: a sobreposição da fita powerline
+  widget:set_spacing(-dpi(mt.powerline_tip))   -- −T: a sobreposição da fita powerline (uma ponta exacta)
 
   for i, object in ipairs(objects) do
     local seg = seg_for(object)

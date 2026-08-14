@@ -59,7 +59,14 @@ local function make_button(icon_name, action)
     widget = wibox.widget.imagebox,
   }
   local b = wibox.widget {
-    { ib, halign = "center", valign = "center", widget = wibox.container.place },
+    -- Íco centrado nos DOUS eixos por align (expand="none" em cada), pela mesma razão que
+    -- a fileira: o `place` não se mostrou fiel aqui, e o íco pendia ao topo do botão.
+    {
+      nil,
+      { nil, ib, nil, expand = "none", layout = wibox.layout.align.horizontal },
+      nil,
+      expand = "none", layout = wibox.layout.align.vertical,
+    },
     bg            = BTN_REST,
     shape         = BTN_CHAMFER,
     forced_width  = dpi(mt.tagctl_btn_w),
@@ -160,11 +167,16 @@ return function(s)
   -- a malha hexagonal (::mesh) e o filete de brilho no topo (::after) pintados por bgimage.
   local inner = wibox.widget {
     {
-      { content_row, valign = "center", halign = "center", widget = wibox.container.place }, -- fileira CENTRADA na concha (decreto do operador)
+      -- Fileira CENTRADA na concha por align.vertical + expand="none", e NÃO por
+      -- container.place: o valign do `place` mostrou-se infiel neste aninhamento (a fileira
+      -- assentava no TOPO, donde os ícos «colados na margem superior» de que se queixou o
+      -- operador). O align.vertical dá ao membro do meio a sua altura natural e o assenta
+      -- em y=(H−h)/2 por construcção. — Braga Us.
+      { nil, content_row, nil, expand = "none", layout = wibox.layout.align.vertical },
       left = dpi(mt.tagctl_pad_l), right = dpi(mt.tagctl_pad_r), -- 31 / 13 (a esquerda recebe a ponta da aba)
       widget = wibox.container.margin,
     },
-    bg    = { type = "linear", from = { 0, 0 }, to = { 0, dpi(mt.topbar_h) }, stops = { { 0, p.panel_hi }, { 1, p.panel } } },
+    bg    = { type = "linear", from = { 0, 0 }, to = { 0, dpi(mt.topbar_row_h) }, stops = { { 0, p.panel_hi }, { 1, p.panel } } },
     shape = SHELL,
     bgimage = function(_, cr, w, h)
       -- ::mesh — malha hexagonal ténue (alpha .12 * opacity .5 = .06).
@@ -183,7 +195,7 @@ return function(s)
     { inner, margins = dpi(mt.tagctl_edge), widget = wibox.container.margin },
     bg            = p.line_base,
     shape         = SHELL,
-    forced_height = dpi(mt.topbar_h),
+    forced_height = dpi(mt.topbar_row_h),
     widget        = wibox.container.background,
   }
   controls._preserve_colors = true

@@ -96,23 +96,22 @@ screen.connect_signal("removed", schedule_restart_on_screen_change)
 
 -- LEMMA DA GERÊNCIA DE NOVO CLIENTE — Funcção urdida pelo Doutor Braga Us.
 -- Seja dado um cliente c recém-admittido. Se surgir ao arranque sem posição
--- pedida, colloca-se de sorte a não transbordar do écran; molda-se-lhe a fórma
--- (rectangular se pleno ou maximizado, de cantos arredondados no mais); e por fim
--- imprime-se-lhe a opacidade padrão. DOMÍNIO: o cliente c. EFFEITO: dispõe posição,
--- fórma e opacidade do novo cliente.
+-- pedida, colloca-se de sorte a não transbordar do écran; e imprime-se-lhe a opacidade
+-- padrão. Fórma nenhuma se lhe attribue — a janella é rectângulo puro (vide o corpo).
+-- DOMÍNIO: o cliente c. EFFEITO: dispõe posição e opacidade do novo cliente.
 client.connect_signal(
   "manage",
   function(c)
     if awesome.startup and not c.size_hints.user_position and not c.size_hints.program_position then
       awful.placement.no_offscreen(c)
     end
-    c.shape = function(cr, width, height)
-      if c.fullscreen or c.maximized then
-        gears.shape.rectangle(cr, width, height)
-    else
-      gears.shape.rounded_rect(cr, width, height, 10)
-    end
-  end
+    -- DECRETO DO OPERADOR quanto á FÓRMA: as janellas são RECTANGULARES, de esquadria
+    -- viva, em TODO estado. Os 10px de arredondamento de outr'ora decepavam a quina do
+    -- conteúdo (bem visível no tmux dentro do alacritty, cujo canto se perdia sob a
+    -- curva) e discordavam da esquadria de todo o VIOLET HUD, que é chanfro e diagonal,
+    -- jamais raio. Ora NÃO se atribue fórma alguma: sem `c.shape`, o awesome nem sequer
+    -- compõe a máscara de X-shape — o que, de brinde, poupa o picom de compor textura
+    -- fóra da fórma (vide a memória do blur-square em NVIDIA). — Braga Us.
 
     apply_default_client_opacity(c)
   end

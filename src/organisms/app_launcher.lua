@@ -141,7 +141,7 @@ return function(s)
 
   -- Declarações antecipadas (fechos que se cruzam): o filtro da busca, o actualizador do
   -- texto da barra de busca, o lançador do foco e a forma circular da janella.
-  local apply_filter, update_search_text, launch_focused, set_bounding_shape
+  local apply_filter, update_search_text, launch_focused, set_bounding_shape, set_expanded
 
   -- Declaração antecipada do rotulador do foco (definido adiante, junto ao balão): canvas:draw
   -- invoca-o, e o seu fecho léxico precisa de o capturar como upvalue ANTES da sua atribuição.
@@ -152,7 +152,16 @@ return function(s)
   local current_frame = 1
   local frame_timer   = nil
   local load_timer    = nil
-  local ANIM_INTERVAL = 0.05
+
+  -- ── DO STRIDE DOS QUADROS (Braga Us) ──────────────────────────────────────
+  -- Os 150 quadros do GIF, decodificados a 110x110 ARGB, assentam em RAM para
+  -- SEMPRE: 7,3 MiB residentes n'uma machina de 7,6 GiB. Guardando-se um em cada
+  -- GIF_STRIDE, e dilatando-se o intervalo na mesma razão, a DURAÇÃO do cyclo
+  -- conserva-se intacta — só a fluidez decresce. Q.E.D. Os botões vivem em
+  -- user_vars.performance.memory (vide o POSTULADO de user_variables.lua).
+  local UMEM          = (user_vars.performance and user_vars.performance.memory) or {}
+  local GIF_STRIDE    = math.max(1, math.floor(tonumber(UMEM.gif_stride) or 1))
+  local ANIM_INTERVAL = (tonumber(UMEM.gif_base_interval) or 0.05) * GIF_STRIDE
 
   -- O carrossel anima ao PASSO DO MONITOR (user_vars.performance.refresh_rate, 165 no DP-0),
   -- não mais a 60 fixos. O factor de aproximação deriva-se do dt (decaimento exponencial de
@@ -168,6 +177,17 @@ return function(s)
   -- toma-se por caminho absoluto; senão inquire-se menubar_utils.lookup_icon. Carrega-se a
   -- superfície sob pcall (invariante: jamais lança excepção). O resultado fica cacheado no
   -- próprio objecto (_icon_resolved / _icon_surface), donde chamadas ulteriores são immediatas.
+  -- EMENDA DO CERCO (Braga Us): a superfície ficava presa ao objecto da applicação
+  -- e jámais se soltava — donde o carrossel, percorrido de ponta a ponta, retinha
+  -- em RAM o ícone de TODAS as centenas de applicações escrutadas, ainda que só uns
+  -- sete dentes se vejam de cada vez. Cerca-se pois a colheita em ICON_CAP entradas,
+  -- despejando-se a mais antiga (fila simples: a ordem de resolução é a ordem de
+  -- despejo). Despejada, a applicação torna a resolver-se na próxima vez que se
+  -- exhiba — custo de uma carga, e não de um megabyte perpétuo. Q.E.D.
+  local ICON_CAP   = 48
+  local icon_order = {}   -- fila das applicações que detêem superfície
+  local icon_held  = 0
+
   local function app_icon_surface(app)
     if app._icon_resolved then return app._icon_surface end
     app._icon_resolved = true
@@ -176,7 +196,19 @@ return function(s)
       local path = (name:sub(1, 1) == "/") and name or menubar_utils.lookup_icon(name)
       if path then
         local ok, surf = pcall(gears.surface.load_uncached, path)
-        if ok then app._icon_surface = surf end
+        if ok and surf then
+          app._icon_surface = surf
+          icon_held = icon_held + 1
+          icon_order[icon_held] = app
+          if icon_held > ICON_CAP then
+            local victim = table.remove(icon_order, 1)
+            icon_held = icon_held - 1
+            if victim and victim ~= app then
+              victim._icon_surface  = nil
+              victim._icon_resolved = nil   -- torna a resolver-se quando reapparecer
+            end
+          end
+        end
       end
     end
     return app._icon_surface
@@ -419,7 +451,13 @@ return function(s)
           return -- não anima durante o mover/redimensionar de janela
         end
         local h = s._app_launcher_host
-        if h and not h.visible then return end -- não repinta o GIF estando o lançador oculto (v.g. tela cheia)
+        if h and not h.visible then
+          -- Não basta abortar: o relógio seguiria a despertar 20 vezes por segundo,
+          -- eternamente, por nada. PARA-SE de todo; o signal property::visible do
+          -- hospedeiro (adiante) o faz tornar a andar. — Braga Us.
+          if frame_timer and frame_timer.started then frame_timer:stop() end
+          return
+        end
         current_surface = gif_surfaces[current_frame]
         current_frame   = (current_frame % #gif_surfaces) + 1
         canvas:emit_signal("widget::redraw_needed")
@@ -466,8 +504,10 @@ return function(s)
     awful.spawn.easy_async_with_shell(check_cmd, function(stdout)
       local cached = tonumber(stdout:match("%d+")) or 0
       if cached > 0 then
+        -- só um quadro em cada GIF_STRIDE se carrega (vide o STRIDE, supra): os
+        -- PNGs ficam todos em disco, mas á RAM sobem apenas os que se hão-de exhibir.
         local paths = {}
-        for i = 0, cached - 1 do paths[i + 1] = string.format("%sframe_%04d.png", frames_dir, i) end
+        for i = 0, cached - 1, GIF_STRIDE do paths[#paths + 1] = string.format("%sframe_%04d.png", frames_dir, i) end
         load_surfaces_async(paths)
       else
         local extract_cmd = string.format(
@@ -478,7 +518,7 @@ return function(s)
           local count = tonumber(out:match("%d+")) or 0
           if count > 0 then
             local paths = {}
-            for i = 0, count - 1 do paths[i + 1] = string.format("%sframe_%04d.png", frames_dir, i) end
+            for i = 0, count - 1, GIF_STRIDE do paths[#paths + 1] = string.format("%sframe_%04d.png", frames_dir, i) end
             load_surfaces_async(paths)
           else
             local surf = gears.surface.load_uncached(launcher_gif_path)
@@ -489,7 +529,19 @@ return function(s)
     end)
   end
 
-  load_gif_frames()
+  -- ── DO GIF PREGUIÇOSO (decreto do operador: «não quero renderizar o gif sempre») ──
+  -- Outr'ora load_gif_frames() corria no CARREGAMENTO: ~150 PNGs de 110x110 subiam á RAM
+  -- e um relógio de 20 Hz repintava o disco PARA SEMPRE, ainda que o operador jamais
+  -- abrisse o lançador. Ora o hospedeiro nasce OCULTO (vide adiante) e os quadros só se
+  -- carregam á PRIMEIRA abertura — d'onde, na sessão em que o lançador não se abre, nem
+  -- convert corre, nem superfície alguma se aloca, nem relógio algum desperta. A partir
+  -- daí, o gate de property::visible do hospedeiro segue a deter o relógio quando oculto.
+  local gif_requested = false
+  local function ensure_gif()
+    if gif_requested then return end
+    gif_requested = true
+    load_gif_frames()
+  end
 
   -- ═══════════════ DO ESCRUTÍNIO DAS APPLICAÇÕES (scan) ═══════════════
   -- Procedimento de Braga Us que escruta as applicações instaladas. Delega a um script
@@ -522,10 +574,27 @@ return function(s)
   scan_apps()
 
   -- ═══════════════ DO HOSPEDEIRO (popup diáphano) ═══════════════
+  -- A collocação extrahe-se para funcção NOMEADA, pois o hospedeiro nasce oculto: um popup
+  -- invisível pode não ter a sua collocação applicada, e então host.x/host.y valeriam 0 —
+  -- d'onde o balão do foco e a barra de busca (ambos ancorados em host.x+CX, host.y+CY)
+  -- pousariam na quina da tela á PRIMEIRA abertura. Reinvoca-se, pois, ao mostrar-se.
+  -- kit .launcher: bottom = mon-h + 18, right = 18 — medidos á ORLA do hub. Como a quina do
+  -- canvas fica HUB_EDGE_GAP(=6px) além da orla, desconta-se essa folga das margens do canvas,
+  -- de sorte que o hub suba launcher_edge acima da monitorbar e diste o mesmo da direita.
+  local function place_host(d)
+    awful.placement.bottom_right(d, { margins = {
+      bottom = dpi(mt.mon_h) + dpi(mt.launcher_edge) - HUB_EDGE_GAP,
+      right  = dpi(mt.launcher_edge) - HUB_EDGE_GAP,
+    } })
+  end
+
   local host = awful.popup {
     screen    = s,
     ontop     = true,
-    visible   = true,
+    -- NASCE OCULTO (decreto do operador): o lançador só se manifesta ao premir-se a tecla
+    -- do Windows (vide mappings/global_keys.lua: o toque limpo em Super_L emitte
+    -- "app_launcher::toggle"). Fechado, não há disco, nem GIF, nem clique a captar.
+    visible   = false,
     bg        = p.transparent,
     -- type="menu" (NÃO "dock"): dá ao launcher o _NET_WM_WINDOW_TYPE pelo qual o picom.conf o
     -- exclue do blur e da sombra — matando o "quadrado" em ambos os estados, sem tocar na
@@ -538,17 +607,22 @@ return function(s)
       forced_height = CANVAS,
       widget        = wibox.container.constraint,
     },
-    placement = function(d)
-      -- kit .launcher: bottom = mon-h + 18, right = 18 — medidos á ORLA do hub. Como a quina do
-      -- canvas fica HUB_EDGE_GAP(=6px) além da orla, desconta-se essa folga das margens do canvas,
-      -- de sorte que o hub de 76px suba 18px acima da monitorbar (80px) e diste 18px da direita.
-      awful.placement.bottom_right(d, { margins = {
-        bottom = dpi(mt.mon_h) + dpi(mt.launcher_edge) - HUB_EDGE_GAP,
-        right  = dpi(mt.launcher_edge) - HUB_EDGE_GAP,
-      } })
-    end,
+    placement = place_host,
   }
   s._app_launcher_host = host
+
+  -- Contraparte do gate de economia posto no callback de frame_timer: ocultando-se
+  -- o hospedeiro (v.g. cliente em tela cheia), o relógio do GIF pára; tornando ele a
+  -- mostrar-se, o relógio recomeça. Assim os 20 despertares por segundo custam algo
+  -- SÓMENTE quando há de facto um GIF a ver. — Braga Us.
+  host:connect_signal("property::visible", function(h)
+    if not frame_timer then return end
+    if h.visible then
+      if not frame_timer.started then frame_timer:start() end
+    elseif frame_timer.started then
+      frame_timer:stop()
+    end
+  end)
 
   -- Procedimento de Braga Us que talha a máscara de entrada (shape_input) do popup: estando
   -- fechado, sómente o disco do GIF capta o clique (o resto o deixa passar às janelas de
@@ -764,8 +838,7 @@ return function(s)
       local g = awful.keygrabber {
         keypressed_callback = function(_, _, key)
           if key == "Escape" then
-            expanded = false; hide_tip(); close_search(); set_input_shape(); set_bounding_shape()
-            canvas:emit_signal("widget::redraw_needed")
+            set_expanded(false)
           elseif key == "Return" or key == "KP_Enter" then
             launch_focused()
           elseif key == "BackSpace" then
@@ -809,7 +882,34 @@ return function(s)
       awful.spawn.with_shell(target.cmd)
       if target.app_id then awful.spawn({ "python3", usage_script, "bump", target.app_id }) end
     end
-    expanded = false; hide_tip(); close_search(); set_input_shape(); set_bounding_shape()
+    set_expanded(false)
+  end
+
+  -- ═══════════ DO ESTADO ÚNICO DE ABERTURA (expandido == visível) ═══════════
+  -- POSTULADO desta revisão (Braga Us): `expanded` deixa de ser "a engrenagem aberta
+  -- sobre um disco sempre patente" e passa a ser O ESTADO DE EXISTÊNCIA do lançador —
+  -- aberto, o hospedeiro mostra-se (e o GIF carrega-se á primeira vez); fechado, o
+  -- hospedeiro oculta-se de todo. Toda mutação de `expanded` passa por aqui, de sorte
+  -- que jamais se divirjam a visibilidade, a máscara de clique, a busca e o balão.
+  --   DOMÍNIO........: on — o desígnio booleano.
+  --   EFFEITOS.......: visibilidade do host, carga preguiçosa do GIF, busca, balão,
+  --                    máscara de entrada e pedido de redesenho.
+  local fullscreen_hide = false
+  set_expanded = function(on)
+    on = on and true or false
+    if on and fullscreen_hide then return end   -- em tela cheia, nada se abre
+    expanded = on
+    host.visible = on
+    if on then
+      place_host(host)   -- reancora (oculto, o popup pode não ter recebido a collocação)
+      ensure_gif()
+      open_search()
+    else
+      hide_tip()
+      close_search()
+    end
+    set_input_shape()
+    set_bounding_shape()
     canvas:emit_signal("widget::redraw_needed")
   end
 
@@ -836,10 +936,7 @@ return function(s)
       local lx, ly = local_coords()
       -- ao centro: abre ou fecha a engrenagem (abrindo, principia a busca; fechando, cessa-a)
       if (lx - CX) ^ 2 + (ly - CY) ^ 2 <= GIF_R ^ 2 then
-        expanded = not expanded
-        if expanded then open_search() else hide_tip(); close_search() end
-        set_input_shape(); set_bounding_shape()
-        canvas:emit_signal("widget::redraw_needed")
+        set_expanded(not expanded)   -- ao centro: recolhe (o lançador some de todo)
         return
       end
       -- sobre um dente: lança a applicação, regista o uso (bump -> MRU) e recolhe a engrenagem
@@ -847,10 +944,7 @@ return function(s)
       if cog then
         awful.spawn.with_shell(cog.app.cmd)
         if cog.app.app_id then awful.spawn({ "python3", usage_script, "bump", cog.app.app_id }) end
-        expanded = false
-        hide_tip(); close_search()
-        set_input_shape(); set_bounding_shape()
-        canvas:emit_signal("widget::redraw_needed")
+        set_expanded(false)
       end
     end),
     awful.button({}, 4, function() spin(-1) end),
@@ -871,6 +965,11 @@ return function(s)
   -- Procedimento de Braga Us que ajusta a visibilidade do lançador. Se alguma janela da
   -- tag eleita se acha em tela cheia, oculta-se o popup (e recolhe-se a engrenagem); do
   -- contrário, mostra-se. Só actua sendo esta a instância corrente.
+  -- EMENDA desta revisão: a visibilidade já não é "patente salvo tela cheia" — é
+  -- governada por `expanded` (vide set_expanded). Aqui só se apura a INTERDIÇÃO da
+  -- tela cheia: achando-se cliente em tela cheia na tag eleita, veda-se a abertura e,
+  -- se aberto estivesse, recolhe-se. Cessada a tela cheia, o lançador NÃO reapparece
+  -- por si — aguarda a tecla do Windows, como o operador determinou. — Braga Us.
   local function update_visibility()
     if not is_current() then return end
     local t = s.selected_tag
@@ -880,21 +979,17 @@ return function(s)
         if c.fullscreen then hide = true break end
       end
     end
-    host.visible = not hide
-    if hide then expanded = false; hide_tip(); close_search(); set_input_shape(); set_bounding_shape() end
+    fullscreen_hide = hide
+    if hide and expanded then set_expanded(false) end
   end
 
-  -- ═══════════════ DA INVOCAÇÃO POR TECLA (Leader/modkey + r) ═══════════════
-  -- Abre/fecha a engrenagem por atalho, tal qual o clique no centro do disco (abrindo,
-  -- principia a busca; fechando, cessa-a). Disparado por signal — sem grab de ponteiro
+  -- ═══════════════ DA INVOCAÇÃO POR TECLA (tecla do Windows; e Leader+r) ═══════════════
+  -- Abre/fecha o lançador INTEIRO por atalho. Disparado por signal — sem grab de ponteiro
   -- pendente —, o caçador de teclas prende-se de pronto. Só actua sendo esta a instância
-  -- corrente e estando o popup visível (recolhido em tela cheia, nada faz). — Braga Us.
+  -- corrente; em tela cheia a abertura fica vedada (set_expanded a recusa). — Braga Us.
   local function toggle_expanded()
-    if not is_current() or not host.visible then return end
-    expanded = not expanded
-    if expanded then open_search() else hide_tip(); close_search() end
-    set_input_shape(); set_bounding_shape()
-    canvas:emit_signal("widget::redraw_needed")
+    if not is_current() then return end
+    set_expanded(not expanded)
   end
   track_conn(awesome, "app_launcher::toggle", function(scr)
     if scr == nil or scr == s then toggle_expanded() end

@@ -134,6 +134,18 @@ user_vars = {
       blur_strength = 4,                    -- iterações do dual_kawase (valor canónico)
       unredir_if_possible = true,           -- em tela cheia (jogo ou vídeo) contorna-se o compositor → toda a GPU ao serviço
     },
+    -- ── DA MEMÓRIA, que nesta casa é de 7,6 GiB e não sobra ────────────────
+    -- Botões de troca entre frescura e allocação, antes cravados no corpo dos
+    -- organismos. Emende-se AQUI, e em nenhum outro logar (vide o POSTULADO).
+    memory = {
+      monitor_interval = 1,   -- segundos entre amostras da MonitorBar (era cravado em monitor_bar.lua:59)
+      gif_stride = 2,         -- guarda-se 1 quadro em cada N do GIF do lançador. 150 quadros a
+                              -- 110x110 ARGB pesam 7,3 MiB residentes PARA SEMPRE; com stride 2
+                              -- ficam 75 (-3,6 MiB) e o intervalo dobra, de sorte que a duração
+                              -- do cyclo NÃO muda — só a fluidez cae de 20 a 10 quadros/s, o que
+                              -- é assaz para um ornato. Ponha-se 1 para o GIF pleno.
+      gif_base_interval = 0.05, -- intervalo por quadro ANTES do stride (era ANIM_INTERVAL)
+    },
   },
 
   -- Da inscripção dos programmas da doca — preceito ordenado pelo Doutor Braga Us.

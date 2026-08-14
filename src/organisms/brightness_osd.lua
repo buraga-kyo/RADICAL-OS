@@ -20,6 +20,7 @@ local mt         = require("src.theme.metrics")
 local panel      = require("src.tools.panel")
 local hud_slider = require("src.molecules.hud_slider")
 local osd_popup  = require("src.tools.osd_popup")
+local icon_atom  = require("src.atoms.icon") -- .recolor: memoiza a recoloração dos SVG
 
 -- Domínio dos ícones VIOLET HUD (icons/svg/): "brightness" (§3.13.1), retingido para o tom
 -- text_heading. Constante do systema, fixada por Braga Us.
@@ -29,7 +30,7 @@ local hud_svg = awful.util.getdir("config") .. "icons/svg/"
 -- a superfície do ícone de brilho, já retingida. Lemma auxiliar que centraliza a construcção
 -- do ícone, poupando repetição ao longo do módulo.
 local function brightness_image()
-  return gears.color.recolor_image(hud_svg .. "brightness.svg", p.text_heading)
+  return icon_atom.recolor(hud_svg .. "brightness.svg", p.text_heading)
 end
 
 -- Advertência do auctor sobre esta máquina: computador de mesa com NVIDIA RTX 3060 e monitor

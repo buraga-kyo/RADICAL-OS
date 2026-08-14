@@ -70,6 +70,41 @@ end)
 awful.screen.connect_for_each_screen(
 
   function(s)
+  -- ═════════════════════════════════════════════════════════════════════════════════
+  -- THEÓREMA DA GOTEIRA EXTERNA NULLA (Braga Us) — decreto do operador: entre a orla
+  -- do ÉCRAN (ou das barras) e a janella NÃO haja folga alguma; folga haja SÓMENTE
+  -- entre um programma e outro.
+  --
+  -- DEMONSTRAÇÃO. Seja g = beautiful.useless_gap. Leia-se awful/layout/init.lua: o
+  -- gap applica-se DUAS VEZES, e não uma —
+  --   (i)  a área de ladrilhamento nasce de get_bounding_geometry{ margins = g },
+  --        donde ella recúa g de cada um dos quatro flancos da workarea;
+  --   (ii) e depois, cliente a cliente (linhas 258-266), torna a recuar-se g:
+  --        g.x = g.x + g ; g.width = g.width - 2*border - 2*g.
+  -- Segue-se que a goteira EXTERNA vale (i)+(ii) = 2g, e a INTERNA, entre dous
+  -- vizinhos, vale g+g = 2g também: eis por que TUDO media 6px com g=3, e por que
+  -- baixar g não separaria os dous casos — encolheria ambos na mesma razão.
+  --
+  -- Ora, para annullar SÓ a externa, cancela-se o passo (i) por ENCHIMENTO NEGATIVO
+  -- do écran: get_bounding_geometry honra `padding` ANTES de `margins`, e
+  -- apply_geometry_adjustments é arithmetica pura — não clampa em zero (verificado no
+  -- fonte). Pondo padding = -2g:
+  --      passo (i):  W.x - 2g + g = W.x - g
+  --      passo (ii): (W.x - g) + g = W.x          -> goteira externa ZERO. Q.E.D.
+  -- e a interna conserva-se em 2g, intacta, pois nasce toda do passo (ii).
+  --
+  -- ADVERTÊNCIA (Braga Us): `s.workarea` passa a reportar a área DILATADA, pois é
+  -- ella mesma definida como workarea-menos-padding. Dous consumidores o sentem:
+  --   § o cliente MAXIMIZADO, que honraria o padding e transbordaria 2g por sob as
+  --     barras — pelo que se poz Theme.maximized_honor_padding = false;
+  --   § awful.placement.no_offscreen, que admittirá até 2g fóra do écran para
+  --     janellas fluctuantes. Tolera-se: 2g são 6 pixels.
+  -- ═════════════════════════════════════════════════════════════════════════════════
+  do
+    local g = require("beautiful").useless_gap or 0
+    s.padding = -2 * g
+  end
+
   awful.tag(
     { "PLANO-WEB3", "VIBE-STUDING", "GHOST-SIGN", "NEW-ICHIMOKU" },
     s,
@@ -102,6 +137,9 @@ awful.screen.connect_for_each_screen(
     -- A antiga radical_bar (ilha-esquerda de segmentos powerline) foi retirada do boot: a barra
     -- unifica-se agora n'UMA só wibar rasa, cuja senhoria compete ao control_center. A tagctl já
     -- inscreve por si o invariante _preserve_colors; a systray e o kblayout tomam a secção direita.
+    -- O GUIA DE DISPOSIÇÕES (layoutbox) volta ao serviço, ora ao CANTO SUPERIOR-ESQUERDO,
+    -- ANTES das abas de área de trabalho (decreto do operador). Vai por opts.left_lead.
+    s.layout_box   = require("src.organisms.layout_list")(s)
     s.tag_controls = require("src.organisms.tag_controls")(s)
     s.powerbutton  = require("src.molecules.power")()
     s.systray      = require("src.organisms.systray")(s)
@@ -152,6 +190,7 @@ awful.screen.connect_for_each_screen(
     -- As colunas seguem verba a verba o kit dashboards.jsx (DESIGN_SYSTEM §5), compostas SÓ de
     -- painéis reaes existentes (satellite_panel NÃO se referencia — não há tal painel em Lua).
     require("src.organisms.control_center")(s, {
+      left_lead     = s.layout_box,                    -- o guia de leiautes, ANTES das abas
       left_widgets  = { s.taglist, s.tag_controls },   -- secção esquerda da wibar (a tagctl encaixa -22)
       center_widget = s.tasklist,                      -- CENTRO: a fita de programmas abertos (tasklist)
       right_extra   = { s.systray, s.kblayout },       -- bandeja + teclado, entre o relógio e o poder

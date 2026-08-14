@@ -106,7 +106,27 @@ local function build(opts)
   }
 end
 
-local M = { surface = surface }
+-- Funcção `recolor` — a memoização por CAMINHO ABSOLUTO, urdida por Braga Us.
+-- A funcção `surface`, supra, só serve aos SVG do conjuncto DIR, resolvidos por nome.
+-- Ora existem consumidores (o volume_controller e os dous OSD) cujos glyphos moram
+-- n'outros directórios e que, por isso, chamavam gears.color.recolor_image á lettra —
+-- o qual RE-LÊ e RE-RASTERIZA o SVG a cada invocação, e não memoiza cousa alguma.
+-- Como o volume se actualiza de dous em dous segundos, e a cada tecla, isso era uma
+-- superfície nova por actualização, perpetuamente. Aqui a mesma economia se estende a
+-- caminhos arbitrários. DOMÍNIO: (caminho, côr). CONTRA-DOMÍNIO: a superfície cairo,
+-- sempre o MESMO objecto para egual par. Limitada pelo número de (glypho × côr) do
+-- thema, que é finito e pequeno. Q.E.D.
+local recolor_cache = {}
+local function recolor(path, color)
+  local key = tostring(path) .. "|" .. tostring(color)
+  local hit = recolor_cache[key]
+  if hit then return hit end
+  local surf = gcolor.recolor_image(path, color)
+  recolor_cache[key] = surf
+  return surf
+end
+
+local M = { surface = surface, recolor = recolor }
 
 return setmetatable(M, {
   __call = function(_, a1, a2)

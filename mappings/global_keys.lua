@@ -56,9 +56,29 @@ local function rules_txt_has(content, cls)
   return false
 end
 
+-- ── DO TOQUE LIMPO NA TECLA DO WINDOWS (Braga Us) ───────────────────────────
+-- PROBLEMA. O operador quer que o lançador de programmas se manifeste SÓMENTE ao
+-- premir-se a tecla do Windows. Ora essa tecla É o `modkey`: prendendo-se `Super_L`
+-- sem modificador algum, o X entrega-nos a sua pressão E a sua soltura ainda quando
+-- ella serve de mero prefixo (v.g. Super+Return). Se se disparasse na PRESSÃO, todo
+-- atalho abriria o lançador; se na SOLTURA, sem mais, todo atalho o abriria ao cabo.
+-- DEMONSTRAÇÃO DA CURA. Dispara-se na SOLTURA, sob duas guardas conjunctas:
+--   (i)  PUREZA — a pressão arma a bandeira `clean`; qualquer OUTRA proposição-tecla
+--        deste manuscripto a desarma (o laço de post-processamento, ao fim, ata um
+--        ouvinte de "press" a cada tecla que não seja Super). Donde Super+X não
+--        deixa o toque limpo.
+--   (ii) BREVIDADE — o toque há-de durar no máximo SUPER_TAP_MAX; assim o Super
+--        SEGURADO (v.g. arrastar janella com Super+botão, que não é tecla e escapa á
+--        guarda (i)) não vale por toque.
+-- O tempo mede-se pelo relógio MONOTÓNICO do GLib (µs) — jamais por os.clock(), que
+-- conta tempo de CPU, nem por os.time(), de resolução de um segundo. Q.E.D.
+local GLib = require("lgi").GLib
+local SUPER_TAP_MAX = 0.35            -- segundos: além disto, é tecla SEGURADA, não toque
+local super_tap = { clean = false, t0 = 0 }
+
 -- LEMMA MAIOR (Braga Us): `gears.table.join` sôma tôdas as proposições-tecla n'uma
--- única collecção, a qual é immediatamente restituída por `return` ao chamador.
-return gears.table.join(
+-- única collecção, a qual, após o post-processamento do toque limpo, se restitue.
+local keys = gears.table.join(
   -- PROPOSIÇÃO I (Braga Us): modkey+#39 revela a fôlha de auxílio (cheat sheet).
   awful.key(
     { modkey },
@@ -237,6 +257,24 @@ return gears.table.join(
       awesome.emit_signal("app_launcher::toggle", screen.primary)
     end,
     { description = "Toggle app launcher", group = "Applications" }
+  ),
+  -- A TECLA DO WINDOWS, em toque limpo e breve: abre/fecha o lançador orbital. Vide o
+  -- LEMMA DO TOQUE LIMPO, supra, para as duas guardas que a distinguem do prefixo.
+  awful.key(
+    {},
+    "Super_L",
+    function()                                       -- pressão: arma o toque
+      super_tap.clean = true
+      super_tap.t0 = GLib.get_monotonic_time()
+    end,
+    function()                                       -- soltura: dispara se ainda limpo e breve
+      local dt = (GLib.get_monotonic_time() - super_tap.t0) / 1e6
+      if super_tap.clean and dt <= SUPER_TAP_MAX then
+        awesome.emit_signal("app_launcher::toggle", screen.primary)
+      end
+      super_tap.clean = false
+    end,
+    { description = "Toggle app launcher (toque em Super)", group = "Applications" }
   ),
   -- modkey+#23 (Braga Us): abre o permutador de clientes (rofi window).
   awful.key(
@@ -484,6 +522,18 @@ return gears.table.join(
     end
   )
 )
+
+-- ── DO POST-PROCESSAMENTO (guarda (i) da PUREZA do toque) ───────────────────
+-- Percorre-se a collecção e ata-se, a cada objecto-tecla que NÃO seja o Super, um
+-- ouvinte de "press" que desarma a bandeira. Assim, premindo-se Super e depois
+-- qualquer atalho deste manuscripto, a soltura do Super já não vale por toque.
+for _, k in ipairs(keys) do
+  if k.key ~= "Super_L" and k.key ~= "Super_R" then
+    k:connect_signal("press", function() super_tap.clean = false end)
+  end
+end
+
+return keys
 -- ════════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
 --   e Geómetra desta Casa. Manuscripto lavrado no Anno da Graça de MDCCCXCVIII.

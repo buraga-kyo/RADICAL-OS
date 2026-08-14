@@ -31,13 +31,15 @@ end
 -- toque atam-se UMA só vez (R7).
 local function chevron_seg(args)
   args = args or {}
-  local height     = args.height or dpi(mt.topbar_h)
+  local height     = args.height or dpi(mt.topbar_row_h)
   local point_left = args.point_left ~= false        -- por defeito aponta à ESQUERDA (fita da direita)
   local terminus   = args.terminus and true or false
   local do_hover   = args.hover ~= false
   local tip        = dpi(mt.powerline_tip)
-  local pad_l      = args.pad_l or (tip + dpi(4))     -- simétrico: centra o conteúdo entre os divisores diagonais
-  local pad_r      = args.pad_r or (tip + dpi(4))
+  -- THEÓREMA DA GUARNIÇÃO MÍNIMA (vide metrics.lua): pad >= T + G, com G = 8 de folga
+  -- visível. Simétrico, de sorte que o conteúdo se centre entre as duas diagonaes.
+  local pad_l      = args.pad_l or (tip + dpi(8))
+  local pad_r      = args.pad_r or (tip + dpi(8))
 
   -- paletas (kit .tag): repouso vs aceso (== tag seleccionada).
   local EDGE_REST, EDGE_ON = p.glow_soft, p.glow_ice
@@ -45,13 +47,28 @@ local function chevron_seg(args)
   -- Aceso rebaixado UM degrau: o conteúdo v50/glow_ice ganha contraste sobre o violeta.
   local FILL_ON   = vgrad(height, { { 0, p.v500 }, { 0.6, p.v700 }, { 1, p.v800 } })
 
-  -- fórma: intermediários = socket (encaixe); terminus = vértice convexo. Espelhada se point_left.
-  local arrow = terminus
-    and shapes.powerline { point_left = point_left, flat_left = false }
-    or  shapes.powerline { point_left = point_left, socket = true }
+  -- fórma — TRÊS variantes da aresta OPPOSTA á ponta (vide shapes.powerline):
+  --   flat=true      -> aresta PLANA (a «bunda plana»): o segmento que ABRE a fita e cuja
+  --                     ponta entra no vizinho, tal e qual as abas das áreas de trabalho;
+  --   terminus=true  -> vértice CONVEXO (ponta dupla): o que FECHA a fita;
+  --   nenhum dos dous-> entalhe côncavo (socket), que RECEBE a ponta do anterior.
+  -- Espelhada em x se point_left.
+  local arrow = args.flat
+    and shapes.powerline { point_left = point_left, flat_left = true }
+    or (terminus
+      and shapes.powerline { point_left = point_left, flat_left = false }
+      or  shapes.powerline { point_left = point_left, socket = true })
+
+  -- Na variante PLANA, o flanco chato não tem diagonal alguma a evitar: a guarnição desse
+  -- lado dispensa a folga de T (do contrário o conteúdo ficaria visivelmente descentrado).
+  if args.flat and not (args.pad_l and args.pad_r) then
+    if point_left then pad_r = args.pad_r or dpi(8) else pad_l = args.pad_l or dpi(8) end
+  end
 
   local content_wrap = wibox.widget {
-    { args.content, valign = "center", halign = "center", widget = wibox.container.place },
+    -- Centragem vertical por align.vertical + expand="none" — e NÃO por container.place,
+    -- cujo valign se mostra infiel nestes aninhamentos (vide a memória do repositório).
+    { nil, args.content, nil, expand = "none", layout = wibox.layout.align.vertical },
     left = pad_l, right = pad_r, widget = wibox.container.margin,
   }
 

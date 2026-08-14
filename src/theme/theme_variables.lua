@@ -37,7 +37,20 @@ Theme.fg_focus    = p.text_bright
 Theme.fg_urgent   = p.void   -- tinta negra sobre o magenta glow_hot (CR 6.2; v50 dava 3.29)
 Theme.fg_minimize = p.text_muted
 
-Theme.useless_gap   = dpi(8)  -- kit .grid-bg gap:8 — o intervallo entre as janellas ladrilhadas
+-- Intervallo das janellas ladrilhadas. ADVERTÊNCIA sobre a sua arithmética: o awful
+-- guarnece CADA cliente de useless_gap, donde a folga contra a borda do écran vale
+-- useless_gap e a folga ENTRE dous clientes vale o DOBRO. A 8 (a medida do kit
+-- .grid-bg) a moldura lia-se larga demais; baixa a 3 por decreto do operador — com a
+-- bordadura de 2px, o ar total contra a orla fica em 5. — Braga Us.
+Theme.useless_gap   = dpi(3)
+Theme.useless_gap_spec = dpi(8) -- a medida do kit, conservada para greppagem
+-- COROLLÁRIO do THEÓREMA DA GOTEIRA EXTERNA NULLA (vide radical_wm/init.lua): o écran
+-- recebe enchimento NEGATIVO de -2*useless_gap para que a janella cole nas orlas. Ora o
+-- cliente MAXIMIZADO honra, por defeito, esse mesmo enchimento — donde transbordaria
+-- 2*gap por SOB a barra de cima e a doca de baixo (que não são `ontop`, e por elle
+-- seriam encobertas). Nega-se-lhe, pois, a honra do enchimento: o maximizado assenta na
+-- workarea crua, exactamente entre as duas barras. — Braga Us.
+Theme.maximized_honor_padding = false
 -- Sem barra-de-título: a bordadura é o único chrome. Adopta-se o LARANJA do lançador
 -- (launcher_ring_hi em repouso; o foco troca p/ launcher_ring_on em signals.lua), 2px.
 Theme.border_width  = dpi(2)

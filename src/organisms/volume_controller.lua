@@ -20,6 +20,7 @@ local naughty    = require("naughty")
 local wibox      = require("wibox")
 local hud_slider = require("src.molecules.hud_slider")
 local signals    = require("src.core.signals") -- efeito colateral: o global Hover_signal; e ainda .hover_stateful
+local icon_atom  = require("src.atoms.icon") -- .recolor: memoiza a recoloração dos SVG (vide o LEMMA no átomo)
 
 -- Domínio dos ícones de áudio: o directório donde provêm. Constante fixada por Braga Us.
 local icondir = awful.util.getdir("config") .. "src/assets/icons/audio/"
@@ -88,7 +89,7 @@ return function(s)
       {
         {
           {
-            image  = gears.color.recolor_image(icondir .. device_icon, accent),
+            image  = icon_atom.recolor(icondir .. device_icon, accent),
             resize = false,
             widget = wibox.widget.imagebox,
           },
@@ -216,13 +217,13 @@ return function(s)
 
   local audio_icon = wibox.widget {
     resize = false,
-    image  = gears.color.recolor_image(icondir .. "volume-high.svg", p.v500),
+    image  = icon_atom.recolor(icondir .. "volume-high.svg", p.v500),
     widget = wibox.widget.imagebox,
   }
 
   local mic_icon = wibox.widget {
     resize = false,
-    image  = gears.color.recolor_image(icondir .. "microphone.svg", p.v400),
+    image  = icon_atom.recolor(icondir .. "microphone.svg", p.v400),
     widget = wibox.widget.imagebox,
   }
 
@@ -238,7 +239,7 @@ return function(s)
               {
                 {
                   resize = false,
-                  image = gears.color.recolor_image(icondir .. "menu-down.svg", p.v400),
+                  image = icon_atom.recolor(icondir .. "menu-down.svg", p.v400),
                   widget = wibox.widget.imagebox,
                   id = "icon"
                 },
@@ -285,7 +286,7 @@ return function(s)
               {
                 {
                   resize = false,
-                  image = gears.color.recolor_image(icondir .. "menu-down.svg", p.v400),
+                  image = icon_atom.recolor(icondir .. "menu-down.svg", p.v400),
                   widget = wibox.widget.imagebox,
                   id = "icon",
                 },
@@ -394,12 +395,12 @@ return function(s)
         audio_bg.shape = function(cr, width, height)
           gears.shape.partially_rounded_rect(cr, width, height, true, true, false, false, 4)
         end
-        audio_volume.icon:set_image(gears.color.recolor_image(icondir .. "menu-up.svg", p.v400))
+        audio_volume.icon:set_image(icon_atom.recolor(icondir .. "menu-up.svg", p.v400))
       else
         audio_bg.shape = function(cr, width, height)
           gears.shape.rounded_rect(cr, width, height, 4)
         end
-        audio_volume.icon:set_image(gears.color.recolor_image(icondir .. "menu-down.svg", p.v400))
+        audio_volume.icon:set_image(icon_atom.recolor(icondir .. "menu-down.svg", p.v400))
       end
     end
   )
@@ -421,12 +422,12 @@ return function(s)
         mic_selector_margin.mic_bg.shape = function(cr, width, height)
           gears.shape.partially_rounded_rect(cr, width, height, true, true, false, false, 4)
         end
-        mic_volume.icon:set_image(gears.color.recolor_image(icondir .. "menu-up.svg", p.v400))
+        mic_volume.icon:set_image(icon_atom.recolor(icondir .. "menu-up.svg", p.v400))
       else
         mic_bg.shape = function(cr, width, height)
           gears.shape.rounded_rect(cr, width, height, 4)
         end
-        mic_volume.icon:set_image(gears.color.recolor_image(icondir .. "menu-down.svg", p.v400))
+        mic_volume.icon:set_image(icon_atom.recolor(icondir .. "menu-down.svg", p.v400))
       end
     end
   )
@@ -566,9 +567,9 @@ return function(s)
         local volume = tonumber((stdout:gsub("%%", ""):gsub("\n", ""))) or 0
         mic_slider:set_value_silent(volume)
         if volume > 0 then
-          mic_icon:set_image(gears.color.recolor_image(icondir .. "microphone.svg", p.v400))
+          mic_icon:set_image(icon_atom.recolor(icondir .. "microphone.svg", p.v400))
         else
-          mic_icon:set_image(gears.color.recolor_image(icondir .. "microphone-off.svg", p.v400))
+          mic_icon:set_image(icon_atom.recolor(icondir .. "microphone-off.svg", p.v400))
         end
       end
     )
@@ -585,7 +586,7 @@ return function(s)
       function(stdout)
         if stdout:match("yes") then
           mic_slider:set_value_silent(0)
-          mic_icon:set_image(gears.color.recolor_image(icondir .. "microphone-off.svg", p.v400))
+          mic_icon:set_image(icon_atom.recolor(icondir .. "microphone-off.svg", p.v400))
         else
           get_mic_volume()
         end
@@ -669,7 +670,7 @@ return function(s)
       end
 
       audio_slider:set_value_silent(volume)
-      audio_icon:set_image(gears.color.recolor_image(icon .. ".svg", p.v500))
+      audio_icon:set_image(icon_atom.recolor(icon .. ".svg", p.v500))
     end
   )
 
@@ -678,7 +679,7 @@ return function(s)
     "get::volume_mute",
     function(mute)
       if mute then
-        audio_icon:set_image(gears.color.recolor_image(icondir .. "volume-mute.svg", p.v500))
+        audio_icon:set_image(icon_atom.recolor(icondir .. "volume-mute.svg", p.v500))
       end
     end
   )
@@ -688,9 +689,9 @@ return function(s)
     "get::mic_volume",
     function(volume)
       if volume > 0 then
-        mic_icon:set_image(gears.color.recolor_image(icondir .. "microphone.svg", p.v400))
+        mic_icon:set_image(icon_atom.recolor(icondir .. "microphone.svg", p.v400))
       else
-        mic_icon:set_image(gears.color.recolor_image(icondir .. "microphone-off.svg", p.v400))
+        mic_icon:set_image(icon_atom.recolor(icondir .. "microphone-off.svg", p.v400))
       end
     end
   )

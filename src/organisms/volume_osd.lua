@@ -21,6 +21,7 @@ local mt         = require("src.theme.metrics")
 local panel      = require("src.tools.panel")
 local hud_slider = require("src.molecules.hud_slider")
 local osd_popup  = require("src.tools.osd_popup")
+local icon_atom  = require("src.atoms.icon") -- .recolor: memoiza a recoloração dos SVG
 
 -- Domínio dos ícones VIOLET HUD (icons/svg/): "vol" e "volume_mute" (§3.13.1), retingidos
 -- para o tom text_heading. Constante do systema, fixada por Braga Us.
@@ -30,7 +31,7 @@ local hud_svg = awful.util.getdir("config") .. "icons/svg/"
 -- se em silêncio). Contra-domínio: a superfície do ícone conveniente, já retingida. Lemma
 -- que poupa a repetição da mesma escolha ícone-mudo/ícone-com-som ao longo do módulo.
 local function vol_image(muted)
-  return gears.color.recolor_image(hud_svg .. (muted and "volume_mute" or "vol") .. ".svg", p.text_heading)
+  return icon_atom.recolor(hud_svg .. (muted and "volume_mute" or "vol") .. ".svg", p.text_heading)
 end
 
 -- Funcção-fábrica do OSD de volume, urdida por Braga Us. Domínio: uma tela `s`. Contra-domínio:

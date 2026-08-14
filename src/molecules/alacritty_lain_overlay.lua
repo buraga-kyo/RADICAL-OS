@@ -116,12 +116,28 @@ local function sync_overlay(c)
 
   local was_visible = overlay.visible
   local was_screen  = overlay.screen
+  local show        = should_show(c)
+
+  -- LEMMA DO PIXMAP OCIOSO (Braga Us): o véu toma a geometria INTEIRA do cliente;
+  -- n'um Alacritty maximizado sobre o DP-0 (3440x1440) isso é um pixmap ARGB de
+  -- ~19,8 MiB, que o servidor X conserva ainda com visible=false — pois o desenhável
+  -- se dimensiona pela largura e altura, não pela visibilidade. Ora, estando o véu
+  -- occulto (tela cheia, minimizado, outra etiqueta), tal pixmap é peso morto n'uma
+  -- machina de 7,6 GiB. Encolhe-se pois a 1x1 emquanto occulto, e restitue-se-lhe a
+  -- geometria plena ao tornar a mostrar-se. Nenhuma alteração de aspecto: o véu que
+  -- se vê é, pixel a pixel, o mesmo. Q.E.D.
   overlay.screen = c.screen
-  overlay.x = geo.x
-  overlay.y = geo.y
-  overlay.width = math.max(geo.width, 1)
-  overlay.height = math.max(geo.height, 1)
-  overlay.visible = should_show(c)
+  if show then
+    overlay.x = geo.x
+    overlay.y = geo.y
+    overlay.width = math.max(geo.width, 1)
+    overlay.height = math.max(geo.height, 1)
+    overlay.visible = true
+  else
+    overlay.visible = false
+    overlay.width = 1
+    overlay.height = 1
+  end
 
   -- Ergue-se o cliente SÓMENTE na transição invisível→visível (o mapear do véu o põe no
   -- topo da pilha; o raise restitue o cliente acima d'elle). Erguê-lo a CADA synchronização
@@ -143,6 +159,8 @@ local function remove_overlay(c)
   end
 
   overlay.visible = false
+  overlay.width = 1        -- larga o pixmap do servidor X (vide o LEMMA DO PIXMAP OCIOSO)
+  overlay.height = 1
   overlays[c] = nil
 end
 

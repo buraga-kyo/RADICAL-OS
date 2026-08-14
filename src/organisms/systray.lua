@@ -50,10 +50,13 @@ return function(s)
   awesome.connect_signal("systray::update", function()
     local num_entries = awesome.systray()
 
+    -- A margem de 6px é do tempo da barra alta: com base_size 14 dava 26px — mais que
+    -- a fita rasa inteira (18), donde os ícones sahiam decepados a um traço. Passa a
+    -- topbar_tray_pad (2): 2 + 14 + 2 = 18 = topbar_row_h, exacto. — Braga Us.
     if num_entries == 0 then
       systray.container.st:set_margins(0)
     else
-      systray.container.st:set_margins(dpi(6))
+      systray.container.st:set_margins(dpi(mt.topbar_tray_pad))
     end
   end)
 

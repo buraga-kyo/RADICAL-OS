@@ -4,17 +4,19 @@
 --
 --   Seja dada a tela primária: no seu rodapé instale-se esta barra FIXA e
 --   sempre patente, que coexiste com a barra superior e com os dashboards de
---   clique — e a nenhum delles substitue. Espelha, ora com fidelidade pixel a
---   pixel, o `MonitorBar` do toolkit (.monitorbar / monitorbar.jsx). A sua
---   TOPOLOGIA é de COLUNA (não mais uma fila única): uma fita horizontal rasa
---   (17px) que corre por toda a largura POR CIMA da fileira de módulos, e esta
---   a preencher o restante da altura canónica:
+--   clique — e a nenhum delles substitue. DECRETO DO OPERADOR (esta revisão): a
+--   fita "● REC · LIVE TELEMETRY // SYSMON" foi SUPPRIMIDA e a doca passou a ter a
+--   MESMA altura da barra de cima (mt.mon_h = mt.topbar_h = 19px). Donde a sua
+--   topologia volta a ser de UMA fila, e cada módulo colapsa a UMA linha:
 --
 --     ┌──────────────────────────────────────────────────────────────┐
---     │  ● REC · LIVE TELEMETRY // SYSMON   ▨      0xhex  NODE: ONLINE │  <- strip 17px
---     ├──────────────────────────────────────────────────────────────┤
---     │ ⟨ GPU ⟩⟨ CPU ⟩⟨ MEM ⟩⟨ NET ⟩            ⟨ MONRAIL 152px ⟩      │  <- fila
+--     │ ⟨▣ GPU  4%⟩⟨▣ CPU 47%⟩⟨▣ MEM 61%⟩⟨▣ NET ↓1.2M⟩   ⟨0xAB ●▬42% 37%⟩ │
 --     └──────────────────────────────────────────────────────────────┘
+--
+--   Os sub-rótulos e as quatro células de rodapé de cada módulo já não se PINTAM
+--   (não há vão), mas os seus textboxes seguem instanciados fóra da árvore — de
+--   sorte que set_sub/set_cell/set_cells continuem válidos e as sondas fiquem
+--   intactas.
 --
 --   NOTA DE ARCHITECTURA: este manuscripto é o organismo `monitor_bar`; os
 --   edificadores locaes `make_module` (molécula `mon_module`) e `make_rail`
@@ -57,7 +59,12 @@ local Icon  = require("src.tools.icons") -- glyphos SVG colhidos do conjuncto ic
 
 local MON_H    = dpi(mt.mon_h)         -- altura canónica, do symbolo --mon-h (§7.3.1)
 local SAMPLES  = mt.mon_samples        -- profundidade do histórico de cada série
-local INTERVAL = 1                     -- segundos que medeiam entre duas amostras (gráfico vivo)
+-- Segundos que medeiam entre duas amostras (gráfico vivo). Era valor cravado; passa
+-- agora a botão de user_vars.performance.memory, que é onde toda matéria de preferência
+-- há-de residir (vide o POSTULADO de user_variables.lua). Dobrando-o, dobra-se a frescura
+-- em troca de metade da allocação por segundo no caminho de sonda e de desenho.
+local INTERVAL = tonumber(user_vars.performance and user_vars.performance.memory
+                          and user_vars.performance.memory.monitor_interval) or 1
 
 -- ── LEMMA DO GRADIENTE MEMOIZADO (Braga Us) ─────────────────────────────────
 -- gears.color memoiza descriptores em CADEIA de caracteres, jamais em TÁBOA; ora
@@ -197,27 +204,32 @@ local function make_module(s, cfg)
     cr:rectangle(0, 0, w, h); cr:fill()
   end
 
-  -- ── bloco identificador (rótulo de marca Xirod + sub-rótulo com ícone) ──
-  -- refs directas aos textboxes internos (para os rótulos dynâmicos do hardware real).
-  local label_inner = wibox.widget { text = cfg.label, font = ft.display(cfg.lbl), valign = "top", widget = wibox.widget.textbox }
-  local sub_inner   = wibox.widget { text = cfg.sub, font = ft.mon_sub, valign = "center", widget = wibox.widget.textbox }
+  -- ── DA DOCA RASA (decreto do operador: o rodapé iguala a barra de cima, 19px) ──
+  -- Em 19px não cabe a columna de outr'ora (marca Xirod 24pt + sub-rótulo + leitura de
+  -- 16pt + quatro células de rodapé). Colapsa-se, pois, o módulo a UMA LINHA:
+  --
+  --     ⟨ ▣ CPU                                            47 % ⟩
+  --      └ íco + marca (esq.)              leitura (dir.) ┘
+  --
+  -- O grapho (line_graph) permanece POR TRÁS, fazendo de sparkline de fundo. Os
+  -- sub-rótulos e as quatro células deixam de se PINTAR — mas os seus textboxes
+  -- continuam a existir, de sorte que set_sub/set_cell/set_cells sigam válidos e as
+  -- sondas (parse_cpu, parse_gpu, parse_mem, parse_net…) não carecem de emenda alguma:
+  -- escrevem para peças fóra da árvore, sem custo de desenho. — Braga Us.
+  local label_inner = wibox.widget { text = cfg.label, font = ft.mon_row_lbl, valign = "center", widget = wibox.widget.textbox }
+  local sub_inner   = wibox.widget { text = cfg.sub, font = ft.mon_sub, valign = "center", widget = wibox.widget.textbox } -- fóra da árvore
   local label_tb = wibox.widget { label_inner, fg = p.text_bright, widget = wibox.container.background }
-  local sub_tb = wibox.widget {
-    { Icon(cfg.icon, { size = dpi(9), color = p.text_muted }), valign = "center", widget = wibox.container.place },
-    { sub_inner, fg = p.text_muted, widget = wibox.container.background },
-    spacing = dpi(4),
+  local id_block = wibox.widget {
+    { Icon(cfg.icon, { size = dpi(10), color = p.text_muted }), valign = "center", widget = wibox.container.place },
+    label_tb,
+    spacing = dpi(5),
     layout  = wibox.layout.fixed.horizontal,
   }
-  local id_block = wibox.widget {
-    label_tb, sub_tb,
-    spacing = dpi(2),
-    layout  = wibox.layout.fixed.vertical,
-  }
 
-  -- ── leitura grande em três peças (prefixo / valor / unidade) ──
-  local bigp    = wibox.widget { text = "",   font = ft.mon_big_prefix, valign = "center", widget = wibox.widget.textbox }
-  local bigv    = wibox.widget { text = "--", font = ft.mon_big,        valign = "center", widget = wibox.widget.textbox }
-  local bigu    = wibox.widget { text = "",   font = ft.mon_big_unit,   valign = "center", widget = wibox.widget.textbox }
+  -- ── leitura em três peças (prefixo / valor / unidade), ora em corpo de linha rasa ──
+  local bigp    = wibox.widget { text = "",   font = ft.mon_row_unit, valign = "center", widget = wibox.widget.textbox }
+  local bigv    = wibox.widget { text = "--", font = ft.mon_row_big,  valign = "center", widget = wibox.widget.textbox }
+  local bigu    = wibox.widget { text = "",   font = ft.mon_row_unit, valign = "center", widget = wibox.widget.textbox }
   local bigv_bg = wibox.widget { bigv, fg = p.text_bright, widget = wibox.container.background }
   local big = wibox.widget {
     { bigp, fg = p.text_muted, widget = wibox.container.background },
@@ -227,37 +239,28 @@ local function make_module(s, cfg)
     layout  = wibox.layout.fixed.horizontal,
   }
 
-  -- HEAD (.monmod__head): id á esquerda | leitura grande á dextra.
-  local head = wibox.widget {
-    { id_block, valign = "top", widget = wibox.container.place },
-    nil,
-    { big, valign = "top", halign = "right", widget = wibox.container.place },
-    expand = "inside",
-    layout = wibox.layout.align.horizontal,
-  }
-
-  -- ── as quatro células do rodapé (.monmod__foot: flex, gap 12) ──
-  local cells, cell_widgets = {}, {}
+  -- As quatro células conservam-se INSTANCIADAS (a interface set_cell/set_cells não muda)
+  -- porém NÃO se assentam na árvore: em 19px não há rodapé onde as pintar.
+  local cells = {}
   for i = 1, 4 do
-    local cw, cv = make_cell(cfg.cells[i] or "")
-    cell_widgets[i] = cw
-    cells[i]        = cv
+    local _, cv = make_cell(cfg.cells[i] or "")
+    cells[i] = cv
   end
-  local footer = wibox.widget {
-    cell_widgets[1], cell_widgets[2], cell_widgets[3], cell_widgets[4],
-    spacing = dpi(12),
-    layout  = wibox.layout.fixed.horizontal,
-  }
 
-  -- OVERLAY (.monmod__overlay): coluna com HEAD no topo e FOOTER no fundo.
+  -- OVERLAY (.monmod__overlay), ora de UMA linha: identificador á esquerda, leitura á dextra.
   local overlay = wibox.widget {
     {
-      head, nil, footer,
+      { id_block, valign = "center", widget = wibox.container.place },
+      nil,
+      { big, valign = "center", halign = "right", widget = wibox.container.place },
       expand = "inside",
-      layout = wibox.layout.align.vertical,
+      layout = wibox.layout.align.horizontal,
     },
-    top = dpi(4), bottom = dpi(4), right = dpi(20),
-    left = cfg.first and dpi(26) or dpi(24),
+    -- THEÓREMA DA GUARNIÇÃO MÍNIMA (metrics.lua): T_lg + G. Á DEXTRA a guarnição é
+    -- OBRIGATÓRIA na mesma medida — é ali que jaz a PRÓPRIA ponta do módulo, e era por
+    -- lhe faltar folga que a leitura ("47%") se punha a cavalgar a diagonal.
+    top = 0, bottom = 0, right = dpi(mt.mon_mod_pad),
+    left = cfg.first and dpi(mt.mon_mod_pad_first) or dpi(mt.mon_mod_pad),
     widget = wibox.container.margin,
   }
 
@@ -337,128 +340,21 @@ local function make_module(s, cfg)
   }
 end
 
--- ── LEMMA make_strip ──────────────────────────────────────────────────────
--- Funcção urdida pelo Doutor Braga Us que ergue a FITA de telemetria
--- (.monbar__strip): fila HORIZONTAL rasa (17px) que corre por toda a largura,
--- com bg em gradiente, orla inferior e aresta néon no topo. Ordem dos elementos
--- (monitorbar.jsx): [rec][id][haz]  …flex…  [hex][node].
---   DOMÍNIO........: nenhum.
---   CONTRA-DOMÍNIO.: o widget da fita.
---   EFFEITOS.......: instala um gears.timer interno (1.4s) que faz pulsar o REC.
-local function make_strip()
-  local function lbl(text, color)
-    return wibox.widget {
-      { text = text, font = ft.mon_strip_lbl, valign = "center", widget = wibox.widget.textbox },
-      fg = color, widget = wibox.container.background,
-    }
-  end
-
-  -- REC: ponto circular de 7px (fill crítico) + a legenda "REC".
-  local rec_dot = wibox.widget {
-    bg = p.crit, shape = gears.shape.circle,
-    forced_width = dpi(7), forced_height = dpi(7),
-    widget = wibox.container.background,
-  }
-  local rec = wibox.widget {
-    { rec_dot, valign = "center", widget = wibox.container.place },
-    lbl("REC", p.crit),
-    spacing = dpi(5),
-    layout  = wibox.layout.fixed.horizontal,
-  }
-
-  -- HAZ: listras de advertência a 45º (.monbar__haz), 40x8.
-  local haz = wibox.widget {
-    bg = p.transparent,
-    forced_width = dpi(mt.mon_haz_w), forced_height = dpi(mt.mon_haz_h),
-    bgimage = function(_, cr, w, h)
-      shapes.hazard(cr, w, h, { color = p.glow_core, band = dpi(3), gap = dpi(3), alpha = 0.55 })
-    end,
-    widget = wibox.container.background,
-  }
-
-  local left_group = wibox.widget {
-    rec,
-    lbl("LIVE TELEMETRY · RADICAL-WM // SYSMON", p.text_muted),
-    { haz, valign = "center", widget = wibox.container.place },
-    spacing = dpi(10),
-    layout  = wibox.layout.fixed.horizontal,
-  }
-
-  local node = wibox.widget {
-    lbl("NODE STATUS:", p.text_muted),
-    lbl("ONLINE", p.ok),
-    spacing = dpi(4),
-    layout  = wibox.layout.fixed.horizontal,
-  }
-  local right_group = wibox.widget {
-    lbl(NODE_ID, p.glow_soft),
-    node,
-    spacing = dpi(10),
-    layout  = wibox.layout.fixed.horizontal,
-  }
-
-  -- fila: [esquerda]  …flex (.monbar__flex)…  [direita].
-  local row = wibox.widget {
-    left_group, nil, right_group,
-    expand = "inside",
-    layout = wibox.layout.align.horizontal,
-  }
-
-  -- Gradientes da fita, memoizados pela LARGURA (são horizontais e estáveis).
-  local strip_fill_grad = grad_memo(function(w) return {
-    type = "linear", from = { 0, 0 }, to = { w, 0 },
-    stops = { { 0, p.a(p.v950, 0.72) }, { 0.58, p.transparent } },
-  } end)
-  local strip_neon_grad = grad_memo(function(w) return {
-    type = "linear", from = { 0, 0 }, to = { w, 0 },
-    stops = {
-      { 0,    p.transparent },
-      { 0.18, p.a(p.glow_core, 0.85) },
-      { 0.5,  p.a(p.glow_ice, 0.85) },
-      { 0.82, p.a(p.glow_core, 0.85) },
-      { 1,    p.transparent },
-    },
-  } end)
-
-  local strip = wibox.widget {
-    { row, left = dpi(mt.mon_strip_pad_x), right = dpi(mt.mon_strip_pad_x), widget = wibox.container.margin },
-    bg            = p.transparent,
-    forced_height = dpi(mt.mon_strip_h),
-    bgimage = function(_, cr, w, h)
-      -- enchimento: gradiente horizontal v950@0.72 (0%) -> diáphano (58%)
-      cr:set_source(strip_fill_grad(w))
-      cr:rectangle(0, 0, w, h); cr:fill()
-      -- orla inferior de 1px (border-bottom line_faint)
-      local lr, lg, lb = p.rgb(p.line_faint)
-      cr:set_source_rgba(lr, lg, lb, 1)
-      cr:rectangle(0, h - dpi(1), w, dpi(1)); cr:fill()
-      -- aresta néon superior de 1.5px (transparente -> glow_core -> glow_ice -> glow_core -> transparente)
-      cr:set_source(strip_neon_grad(w))
-      cr:rectangle(0, 0, w, dpi(1.5)); cr:fill()
-    end,
-    widget = wibox.container.background,
-  }
-
-  -- pulsação do REC (kit .monrec: 1.4s, dois estados): alterna a plenitude do ponto.
-  -- Devolve-se o relógio ao chamador, para que o teardown de re-inicialização o
-  -- possa deter (do contrário, uma segunda montagem legaria um pulso órfão).
-  local on = true
-  local rec_timer = gears.timer {
-    timeout = 1.4, autostart = true, call_now = true,
-    callback = function()
-      on = not on
-      rec_dot.bg = on and p.crit or p.a(p.crit, 0.2)
-    end,
-  }
-
-  return strip, rec_timer
-end
+-- (A FITA "● REC · LIVE TELEMETRY · RADICAL-WM // SYSMON … NODE STATUS: ONLINE" foi
+--  SUPPRIMIDA por decreto do operador — com ella o `make_strip`, o pulso de 1,4 s do
+--  ponto REC e as suas listras de perigo. A doca ficou com UMA só fileira: a dos
+--  módulos. O identificador hexadecimal do nó (NODE_ID) migrou para o MonRail, que o
+--  ostenta em logar do antigo rótulo "NODE // STATUS". — Braga Us.)
 
 -- ── LEMMA make_rail ───────────────────────────────────────────────────────
 -- Funcção urdida pelo Doutor Braga Us que ergue o MONRAIL (.monrail): a cauda
--- de 152px que FECHA a fita — um rectângulo cuja aresta esquerda se recolhe em
--- entalhe côncavo (socket_tail), recebendo a ponta do último módulo. Contém
--- NODE // STATUS + VOLUME (barra fina) + AGGREGATE LOAD (número grande).
+-- que FECHA a fita — um rectângulo cuja aresta esquerda se recolhe em entalhe
+-- côncavo (socket_tail), recebendo a ponta do último módulo. Na DOCA RASA de 19px
+-- as suas três fileiras de outr'ora colapsam n'UMA:
+--     ⟨ 0xAB12  ● VOL ▬▬▬▬ 42%   77% ⟩
+-- a saber: o identificador do nó, o ponto de estado, o volume (ícone + barra fina +
+-- valor) e a CARGA AGGREGADA. Os rótulos "NODE // STATUS" e "AGGREGATE LOAD" sahem
+-- (não há vão para elles), mas o clique no volume permanece. — Braga Us.
 --   DOMÍNIO........: s — a tela (para o signal do controlador de volume).
 --   CONTRA-DOMÍNIO.: taboa { widget, set_vol, set_load } — o widget e os dois
 --                    punhos que ajustam o volume e a carga aggregada.
@@ -471,30 +367,26 @@ local function make_rail(s)
     }
   end
 
-  -- TOP: NODE // STATUS  ·  ● ONLINE
+  -- NÓ: o identificador hexadecimal + o ponto verde do estado (que herda o papel do
+  -- antigo "● ONLINE" da fita supprimida).
   local ok_dot = wibox.widget {
     bg = p.ok, shape = gears.shape.circle,
-    forced_width = dpi(6), forced_height = dpi(6),
+    forced_width = dpi(5), forced_height = dpi(5),
     widget = wibox.container.background,
   }
-  local top = wibox.widget {
-    lbl("NODE // STATUS", p.text_heading, ft.mon_rail_hd),
-    nil,
-    {
-      { ok_dot, valign = "center", widget = wibox.container.place },
-      lbl("ONLINE", p.ok, ft.mon_rail_st),
-      spacing = dpi(5),
-      layout  = wibox.layout.fixed.horizontal,
-    },
-    expand = "inside",
-    layout = wibox.layout.align.horizontal,
+  local node = wibox.widget {
+    { ok_dot, valign = "center", widget = wibox.container.place },
+    lbl(NODE_ID, p.glow_soft, ft.mon_rail_hd),
+    spacing = dpi(4),
+    layout  = wibox.layout.fixed.horizontal,
   }
 
   -- VOL: ícone + barra fina (gradiente v700->glow_core) + valor. A barra flexiona
   -- para preencher o vão; o gradiente approxima-se á largura útil do rail.
   local track = wibox.widget {
     max_value        = 100, value = 0,
-    forced_height    = dpi(5),
+    forced_height    = dpi(4),
+    forced_width     = dpi(44),
     color            = gears.color({
       type = "linear", from = { 0, 0 }, to = { dpi(60), 0 },
       stops = { { 0, p.v700 }, { 1, p.glow_core } },
@@ -505,45 +397,42 @@ local function make_rail(s)
     shape            = function(cr, w, h) gears.shape.rounded_rect(cr, w, h, dpi(mt.radius_bar)) end,
     widget           = wibox.widget.progressbar,
   }
-  local volv_text = wibox.widget { text = "--", font = ft.mon_strip_lbl, valign = "center", widget = wibox.widget.textbox }
+  local volv_text = wibox.widget { text = "--", font = ft.mon_row_unit, valign = "center", widget = wibox.widget.textbox }
   local volv = wibox.widget { volv_text, fg = p.text_bright, widget = wibox.container.background }
   local vol_row = wibox.widget {
-    { Icon("vol", { size = dpi(12), color = p.text_muted }), valign = "center", widget = wibox.container.place },
-    { track, valign = "center", content_fill_horizontal = true, widget = wibox.container.place },
+    { Icon("vol", { size = dpi(10), color = p.text_muted }), valign = "center", widget = wibox.container.place },
+    { track, valign = "center", widget = wibox.container.place },
     volv,
-    expand = "inside",
-    layout = wibox.layout.align.horizontal,
+    spacing = dpi(5),
+    layout  = wibox.layout.fixed.horizontal,
   }
   local vol = wibox.widget { vol_row, bg = p.transparent, widget = wibox.container.background }
   vol:buttons(gears.table.join(
     awful.button({}, 1, function() awesome.emit_signal("volume_controller::toggle", s) end)
   ))
 
-  -- LOAD: rótulo esmaecido á esquerda | valor grande (22px) + signo "%" á dextra.
-  local load_value = wibox.widget { text = "--", font = ft.mon_rail_load, valign = "center", widget = wibox.widget.textbox }
+  -- LOAD: a carga aggregada, ora sem o rótulo "AGGREGATE LOAD" (sem vão na linha rasa).
+  local load_value = wibox.widget { text = "--", font = ft.mon_row_load, valign = "center", widget = wibox.widget.textbox }
   local load = wibox.widget {
-    lbl("AGGREGATE LOAD", p.text_faint, ft.mon_big_unit),
-    nil,
+    { load_value, fg = p.glow_ice, widget = wibox.container.background },
     {
-      { load_value, fg = p.glow_ice, widget = wibox.container.background },
-      {
-        { text = "%", font = ft.mon_rail_loadu, valign = "center", widget = wibox.widget.textbox },
-        fg = p.text_muted, widget = wibox.container.background,
-      },
-      spacing = dpi(1),
-      layout  = wibox.layout.fixed.horizontal,
+      { text = "%", font = ft.mon_row_unit, valign = "center", widget = wibox.widget.textbox },
+      fg = p.text_muted, widget = wibox.container.background,
     },
-    expand = "inside",
-    layout = wibox.layout.align.horizontal,
+    spacing = dpi(1),
+    layout  = wibox.layout.fixed.horizontal,
   }
 
   local content = wibox.widget {
     {
-      top, vol, load,
-      spacing = dpi(4),
-      layout  = wibox.layout.fixed.vertical,
+      { node, valign = "center", widget = wibox.container.place },
+      { vol,  valign = "center", widget = wibox.container.place },
+      { load, valign = "center", widget = wibox.container.place },
+      spacing = dpi(mt.mon_gap),
+      layout  = wibox.layout.fixed.horizontal,
     },
-    top = dpi(5), bottom = dpi(5), left = dpi(26), right = dpi(14),
+    -- Á esquerda, o entalhe (socket) de mon_overlap come a guarnição: T_lg + G.
+    top = 0, bottom = 0, left = dpi(mt.mon_mod_pad), right = dpi(mt.mon_gap + 4),
     widget = wibox.container.margin,
   }
 
@@ -667,7 +556,6 @@ return function(s)
     end
   )
 
-  local strip, rec_timer = make_strip()
   local rail  = make_rail(s)
 
   -- FILA DE MÓDULOS: tesselação por sobreposição negativa (-16). O 1º módulo
@@ -705,9 +593,10 @@ return function(s)
     layout = wibox.layout.fixed.vertical,
   }
 
-  -- COLUNA: [filetes+strip] no topo (fixo) | fileira de módulos a preencher o resto.
+  -- COLUNA: [filetes] no topo (2px, fixos) | fileira de módulos a preencher o resto
+  -- (a fita REC sahiu: eram os seus 17px que faziam da doca uma columna de duas bandas).
   local column = wibox.widget {
-    { top_edges, strip, layout = wibox.layout.fixed.vertical },
+    top_edges,
     module_row,
     nil,
     expand = "inside",
@@ -1027,12 +916,11 @@ echo '@@VOL'; pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null
   }
 
   -- LEMMA DO TEARDOWN (Braga Us): consigna-se em s._mon_teardown o desmanche
-  -- completo desta montagem — deter a sonda de 1 s e o pulso REC, desatar o manejo
+  -- completo desta montagem — deter a sonda de 1 s (o pulso REC já não existe), desatar o manejo
   -- de geometria, occultar a doca e franquear a workarea (struts a zero). O guard
   -- de re-inicialização invoca-o ANTES de erguer a próxima barra. Q.E.D.
   s._mon_teardown = function()
     sample_timer:stop()
-    if rec_timer then rec_timer:stop() end
     s:disconnect_signal("property::geometry", on_geometry)
     bar.visible = false
     bar:struts({ bottom = 0 })

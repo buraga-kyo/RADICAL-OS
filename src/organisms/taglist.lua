@@ -95,7 +95,7 @@ end
 -- cada tag, TOMA a sua aba do pool, muta-lhe rótulo/ícone/estado/botões e a adjunge.
 local list_update = function(widget, buttons, _, _, objects)
   widget:reset()
-  widget:set_spacing(-dpi(mt.powerline_tip)) -- -12: as abas SOBREPÕEM-SE (kit .tag margin-right:-12px)
+  widget:set_spacing(-dpi(mt.powerline_tip)) -- −T: as abas SOBREPÕEM-SE por exactamente uma ponta (vide o THEÓREMA DA GUARNIÇÃO em metrics.lua)
 
   for _, object in ipairs(objects) do
     local tab = tab_for(object)

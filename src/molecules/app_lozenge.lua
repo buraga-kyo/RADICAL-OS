@@ -44,7 +44,7 @@ local shapes = require("src.tools.shapes")
 require("src.tools.icon_handler") -- pelo effeito collateral: define o global Get_icon
 
 -- Constantes da concha (mesmas fichas do stat_lozenge, fixadas UMA só vez).
-local SEG_H       = dpi(mt.topbar_h)          -- 24, altura da aba
+local SEG_H       = dpi(mt.topbar_row_h)      -- altura útil da barra rasa (topbar_h - filete)
 local EDGE_REST   = p.glow_soft            -- orla de repouso e de hover
 local EDGE_ON     = p.glow_ice             -- orla acesa (fóco)
 local VALUE_REST  = p.v50                  -- côr do nome (o alvo mais cândido da rampa)

@@ -51,12 +51,15 @@ local mt    = require("src.theme.metrics")
 -- Operadores cairo para a mescla additiva "screen" (MonGraph). lgi é o mesmo
 -- substrato de renderização de baixo nível sobre o qual assentam gears/wibox;
 -- guardado, de sorte que a mescla se torne funcção nulla, com graça, se ausente.
-local OP_SCREEN, OP_OVER
+local OP_SCREEN, OP_OVER, CAIRO_MATRIX
 do
   local ok, lgi = pcall(require, "lgi")
-  if ok and lgi and lgi.cairo and lgi.cairo.Operator then
-    OP_SCREEN = lgi.cairo.Operator.SCREEN
-    OP_OVER   = lgi.cairo.Operator.OVER
+  if ok and lgi and lgi.cairo then
+    if lgi.cairo.Operator then
+      OP_SCREEN = lgi.cairo.Operator.SCREEN
+      OP_OVER   = lgi.cairo.Operator.OVER
+    end
+    CAIRO_MATRIX = lgi.cairo.Matrix   -- serve á ancoragem exacta do degradê (vide gradient_for)
   end
 end
 
@@ -80,6 +83,97 @@ local GRAD_TOP, GRAD_MID, GRAD_BOT, GRAD_MID_STOP = 0.6, 0.16, 0.02, 0.62
 local GRID_R, GRID_G, GRID_B    = p.rgb(p.grid)
 local INSET_R, INSET_G, INSET_B = p.rgb(p.inset)
 local V400_R, V400_G, V400_B    = p.rgb(p.v400)
+
+-- ── DA ECONOMIA DE ALLOCAÇÕES no caminho de desenho — Braga Us ────────────
+-- LEMMA DO LIXO: o :draw corre a 1 Hz para CINCO séries; se cada passagem
+-- engendrar a taboa `pts` e mais uma sub-taboa {x=,y=} por amostra (40, vide
+-- mt.mon_samples), lavram-se ~205 taboas por segundo — perto de 70 MB/hora de
+-- lixo que o colector há-de varrer, e o heap Lua incha de 17 a 41 MiB em cinco
+-- minutos (medido). Remédio: DOUS vectores planos de escalares, alheios ao
+-- widget e reaproveitados, sobrescriptos in loco. Legítimo porque o desenho é
+-- synchrono e de uma só linha de execução: nenhuma série lê o vector de outra,
+-- e cada série o reescreve por inteiro antes de o consumir. Q.E.D.
+local PX, PY = {}, {}
+
+-- Funcção trace_segments — IÇADA para o escopo do módulo (era clausura nascida
+-- a cada draw). Emitte SÓ os segmentos da polilinha (de i=2 em diante), SEM o
+-- move_to inicial: o chamador é quem posiciona a pena no ponto de partida. Assim
+-- a MESMA rotina serve, sem quebrar o subpath, tanto ao enchimento (que parte da
+-- baseline e há-de fechar por ella) quanto aos traços (halo/linha, que partem do
+-- 1º ponto). Por defeito RECTA (segmentos "L", tal como o kit LineGraph/MonGraph);
+-- sob smooth=true retoma o alisamento de Bézier pelo ponto-médio (controlos no
+-- meio-caminho horizontal entre vizinhos).
+-- NOTA CAUTELAR: um cr:move_to aqui dentro iniciaria um NOVO sub-path e faria o
+-- enchimento fechar-se por uma DIAGONAL (canto inf-direito -> 1º ponto), donde a
+-- área degenerava em cunha. Por isso o move_to vive SÓ no chamador. — Braga Us.
+local function trace_segments(cr, count, smooth)
+  for i = 2, count do
+    if smooth then
+      local px, py = PX[i - 1], PY[i - 1]
+      local cx, cy = PX[i], PY[i]
+      local mx = (px + cx) / 2
+      cr:curve_to(mx, py, mx, cy, cx, cy)
+    else
+      cr:line_to(PX[i], PY[i])
+    end
+  end
+end
+
+-- ── LEMMA DO DEGRADÊ ANCORADO POR MATRIZ (Braga Us) ───────────────────────
+-- gears.color memoiza descriptores em CADEIA, jamais em TÁBOA; ora o degradê do
+-- gradient_fill é táboa, e refazia-se a cada série e a cada draw — cinco patterns
+-- cairo por segundo (GObject + involucro lgi + táboa de paradas), em fila perpétua
+-- de finalização. Memoizá-lo pela geometria (topo, base) esbarra em que o topo
+-- desliza de contínuo com os dados: a cache degeneraria, ou pagar-se-ia a quantização
+-- em erro visível.
+-- ARTIFÍCIO: constrúa-se o degradê UMA vez por côr, em espaço UNITÁRIO (de y=0 a
+-- y=1), e ancore-se-o á geometria do momento pela MATRIZ do próprio pattern, que
+-- leva o espaço do utente ao espaço do padrão: y' = (y - topo) / (base - topo).
+-- Donde xx=1, yy=1/h, y0=-topo/h. O resultado é EXACTAMENTE o de outr'ora — prova-se
+-- por differença de pixels, que dá zero — e allocação nenhuma por desenho. Q.E.D.
+-- Legítimo mutar a matriz de um pattern partilhado: o desenho é synchrono, e a
+-- matriz se impõe immediatamente antes de cada uso. Faltando lgi.cairo.Matrix,
+-- recahe-se com graça no antigo caminho, que engendra o pattern á geometria.
+local grad_memo = {}
+local function gradient_unit(color)
+  local pat = grad_memo[color]
+  if not pat then
+    pat = gears.color({
+      type = "linear",
+      from = { 0, 0 },
+      to   = { 0, 1 },
+      stops = {
+        { 0,             p.a(color, GRAD_TOP) },
+        { GRAD_MID_STOP, p.a(color, GRAD_MID) },
+        { 1,             p.a(color, GRAD_BOT) },
+      },
+    })
+    grad_memo[color] = pat
+  end
+  return pat
+end
+
+local function gradient_for(color, top_y, bot_y)
+  local h = bot_y - top_y
+  if not CAIRO_MATRIX or h <= 0 then
+    -- caminho de recurso: sem matriz (ou com altura degenerada), faz-se como d'antes
+    return gears.color({
+      type = "linear",
+      from = { 0, top_y },
+      to   = { 0, bot_y },
+      stops = {
+        { 0,             p.a(color, GRAD_TOP) },
+        { GRAD_MID_STOP, p.a(color, GRAD_MID) },
+        { 1,             p.a(color, GRAD_BOT) },
+      },
+    })
+  end
+  local pat = gradient_unit(color)
+  local m = CAIRO_MATRIX()
+  m:init(1, 0, 0, 1 / h, 0, -top_y / h)
+  pat:set_matrix(m)
+  return pat
+end
 
 -- ──────────────────────────────────────────────────────────────────────────
 -- Funcção line_graph — concebida pelo Doutor Braga Us como renderizador único.
@@ -198,35 +292,15 @@ local function line_graph(args)
         local peak = fixed100 and 100 or shared_peak
         if peak <= 0 then peak = 1 end
 
+        -- Os pontos assentam nos vectores planos PX/PY do módulo (vide o LEMMA DO
+        -- LIXO no cabeçalho): sobrescriptos in loco, zero taboas por passagem.
         local step = pw / math.max(count - 1, 1)
-        local pts = {}
         for i = 1, count do
           local n = tonumber(vals[i]) or 0
           local frac = n / peak
           if frac < 0 then frac = 0 elseif frac > 1 then frac = 1 end
-          pts[i] = { x = x + (i - 1) * step, y = y + ph - (ph * frac) }
-        end
-
-        -- Funcção trace_segments — emitte SÓ os segmentos da polilinha (de pts[2] em
-        -- diante), SEM o move_to inicial: o chamador é quem posiciona a pena no ponto
-        -- de partida. Assim a MESMA rotina serve, sem quebrar o subpath, tanto ao
-        -- enchimento (que parte da baseline e há-de fechar por ela) quanto aos traços
-        -- (halo/linha, que partem do 1º ponto). Por defeito RECTA (segmentos "L", tal
-        -- como o kit LineGraph/MonGraph); sob smooth=true retoma o alisamento de Bézier
-        -- pelo ponto-médio (controlos no meio-caminho horizontal entre vizinhos).
-        -- NOTA CAUTELAR: um cr:move_to aqui dentro iniciaria um NOVO sub-path e faria o
-        -- enchimento fechar-se por uma DIAGONAL (canto inf-direito -> 1º ponto), donde a
-        -- área degenerava em cunha. Por isso o move_to vive SÓ no chamador. — Braga Us.
-        local function trace_segments()
-          for i = 2, count do
-            if smooth then
-              local prev, cur = pts[i - 1], pts[i]
-              local mx = (prev.x + cur.x) / 2
-              cr:curve_to(mx, prev.y, mx, cur.y, cur.x, cur.y)
-            else
-              cr:line_to(pts[i].x, pts[i].y)
-            end
-          end
+          PX[i] = x + (i - 1) * step
+          PY[i] = y + ph - (ph * frac)
         end
 
         if blend == "screen" and OP_SCREEN then cr:set_operator(OP_SCREEN) end
@@ -236,11 +310,11 @@ local function line_graph(args)
         -- monitorbar.jsx area): baseline-esq -> 1º ponto -> polilinha -> baseline-dir ->
         -- close_path (volta pela baseline). É a área SOB a curva, não a cunha diagonal.
         cr:new_path()
-        cr:move_to(pts[1].x, y + ph)      -- canto inferior-esquerdo (na baseline)
-        cr:line_to(pts[1].x, pts[1].y)    -- sobe ao 1º ponto de dado
-        trace_segments()                   -- CONTINUA o mesmo sub-path (sem move_to)
-        cr:line_to(pts[count].x, y + ph)  -- desce ao canto inferior-direito (na baseline)
-        cr:close_path()                    -- fecha PELA baseline, e não por diagonal
+        cr:move_to(PX[1], y + ph)              -- canto inferior-esquerdo (na baseline)
+        cr:line_to(PX[1], PY[1])               -- sobe ao 1º ponto de dado
+        trace_segments(cr, count, smooth)      -- CONTINUA o mesmo sub-path (sem move_to)
+        cr:line_to(PX[count], y + ph)          -- desce ao canto inferior-direito (na baseline)
+        cr:close_path()                        -- fecha PELA baseline, e não por diagonal
         if gradient_fill then
           -- O degradê ancora-se á LINHA (o ponto mais alto da série = menor y), e não ao
           -- topo do plot: assim o laranja opaco nasce JUNTO ao traço e esmaece a diáphano
@@ -248,18 +322,10 @@ local function line_graph(args)
           -- CPU 6% ou GPU 8%) exiba o mesmo enchimento, e não só a de pico (NET). Sem
           -- isto, as séries baixas cahíam na zona inferior quasi-transparente do degradê
           -- (alpha 0.02) e semelhavam "só linha, sem enchimento". — Braga Us.
-          local top_y = pts[1].y
-          for i = 2, count do if pts[i].y < top_y then top_y = pts[i].y end end
-          cr:set_source(gears.color({
-            type = "linear",
-            from = { pts[1].x, top_y },
-            to   = { pts[1].x, y + ph },
-            stops = {
-              { 0,             p.a(s.color, GRAD_TOP) },
-              { GRAD_MID_STOP, p.a(s.color, GRAD_MID) },
-              { 1,             p.a(s.color, GRAD_BOT) },
-            },
-          }))
+          -- (o pattern vem memoizado POR CÔR e ancorado por matriz — vide gradient_for)
+          local top_y = PY[1]
+          for i = 2, count do if PY[i] < top_y then top_y = PY[i] end end
+          cr:set_source(gradient_for(s.color, top_y, y + ph))
           cr:fill()
         else
           cr:set_source_rgba(sr, sg, sb, p.alpha.graph_area)
@@ -268,14 +334,14 @@ local function line_graph(args)
 
         -- passagem 2: halo (traço grosso e translúcido, por baixo da linha)
         if halo then
-          cr:new_path(); cr:move_to(pts[1].x, pts[1].y); trace_segments()
+          cr:new_path(); cr:move_to(PX[1], PY[1]); trace_segments(cr, count, smooth)
           cr:set_source_rgba(sr, sg, sb, p.alpha.graph_halo)
           cr:set_line_width(dpi(HALO_W))
           cr:stroke()
         end
 
         -- passagem 3: a linha principal
-        cr:new_path(); cr:move_to(pts[1].x, pts[1].y); trace_segments()
+        cr:new_path(); cr:move_to(PX[1], PY[1]); trace_segments(cr, count, smooth)
         cr:set_source_rgba(sr, sg, sb, MAIN_A)
         cr:set_line_width(dpi(MAIN_W))
         cr:stroke()
