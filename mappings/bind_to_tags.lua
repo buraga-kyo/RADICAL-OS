@@ -28,6 +28,13 @@ for i = 1, 9 do
     -- foco; toma-se a sua etiqueta de índice i e, se ella existe, torna-se a
     -- única visível (view_only). Emitte-se por fim o signal "tag::switched",
     -- para que a Casa saiba haver-se mudado o panorama.
+    -- EMENDA DO CÁRCERE (Braga Us): desde o decreto de UMA SÓ ABA ao arranque,
+    -- premir Super+i sem que a etiqueta i exista era acto vão — e, tendo a
+    -- GLOBAL AGENDA tomado a roda do rato do desktop para o seu baralho, o
+    -- operador ficou ENCARCERADO na primeira área. Ora: não existindo a
+    -- etiqueta pedida, FORJA-SE uma nova ("NEW", tal e qual o botão ADD da
+    -- concha de governo — vide tag_controls.lua) e elege-se-a incontinenti.
+    -- Toda tecla numérica é, pois, saída garantida. Q.E.D.
     awful.key(
       { modkey },
       "#" .. i + 9,
@@ -36,6 +43,11 @@ for i = 1, 9 do
         local tag = screen.tags[i]
         if tag then
           tag:view_only()
+        else
+          awful.tag.add("NEW", {
+            screen = screen,
+            layout = awful.layout.layouts[1] or awful.layout.suit.tile,
+          }):view_only()
         end
         client.emit_signal("tag::switched")
       end,

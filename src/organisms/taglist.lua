@@ -19,6 +19,8 @@ local list_buttons = require("src.tools.list_buttons")  -- botoeira commum e eme
 -- associa-se o seu ícone de espécie (do repositório icons/, categoria "tags").
 -- Não havendo correspondente, adopta-se por defeito o terminal ("term").
 local TAG_ICON = {
+  ["GLOBAL AGENDA"]   = "internet", -- o GLOBO (decreto do operador)
+  ["DESENVOLVIMENTO"] = "term",     -- o TERMINAL (decreto do operador)
   ["PLANO-WEB3"]   = "internet",
   ["VIBE-STUDING"] = "edit",
   ["GHOST-SIGN"]   = "develop",

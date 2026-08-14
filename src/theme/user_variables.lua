@@ -74,6 +74,20 @@ user_vars = {
     link_mbps = nil,
   },
 
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DA GLOBAL AGENDA — a primeira área de trabalho, o écran-agenda gamificado
+  -- (vide src/organisms/global_agenda.lua). Aqui só o que é preferência:
+  -- ─────────────────────────────────────────────────────────────────────────
+  global_agenda = {
+    tag = "GLOBAL AGENDA",   -- o nome da tag que ergue o véu (e da tag 1 ao arranque)
+    gif_stride = 2,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
+                             -- nativos 1024x576 ≈ 85 MiB; com stride 2 ficam ~42 MiB e o
+                             -- cyclo dura o mesmo — só a fluidez cai de 10 a 5 qps).
+    gif_interval = 0.1,      -- intervalo por quadro ANTES do stride (o GIF original é 10 qps)
+    alarm_sound  = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga",
+    reward_sound = "/usr/share/sounds/freedesktop/stereo/complete.oga",
+  },
+
   -- Estabeleça-se a fonte segundo este formato:
   font = {
     regular = "JetBrainsMono Nerd Font, 14",

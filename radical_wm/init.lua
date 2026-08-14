@@ -109,10 +109,23 @@ awful.screen.connect_for_each_screen(
   -- á medida da necessidade, pelo botão ADD (+) da concha de governo — vide
   -- src/organisms/tag_controls.lua, que as nomeia "NEW" e as elege incontinenti. As
   -- quatro de outr'ora (VIBE-STUDING, GHOST-SIGN, NEW-ICHIMOKU) sahem d'aqui.
-  -- NOTA: mappings/bind_to_tags.lua segue a atar as teclas de 1 a 9; premir uma que não
-  -- exista é inócuo, donde nada carece de emenda alli.
+  -- NOTA: mappings/bind_to_tags.lua ata as teclas de 1 a 9; premir Super+i sem que a
+  -- etiqueta i exista FORJA uma "NEW" e a elege (emenda do cárcere — dantes era inócuo,
+  -- e o operador ficava preso á GLOBAL AGENDA, cuja roda do rato pertence ao baralho).
+  -- A PRIMEIRA chama-se GLOBAL AGENDA (decreto do operador): sobre ella — e só
+  -- sobre ella — o organismo global_agenda ergue o écran-agenda gamificado
+  -- (GIF de fundo, baralho de cartas do segundo cérebro). O nome vem de
+  -- user_vars.global_agenda.tag, fonte única partilhada com o organismo.
+  -- DUAS ao arranque (decreto novo do operador): a GLOBAL AGENDA — que é
+  -- CLAUSTRO SEM JANELLAS (todo cliente que alli aporte é transladado; vide o
+  -- CAPÍTULO DA CLAUSURA em global_agenda.lua) — e a DESENVOLVIMENTO, primeira
+  -- área de labor real. As seguintes accrescentam-se pelo ADD (+) ou por
+  -- Super+número (que forja "NEW" quando a etiqueta pedida não existe).
   awful.tag(
-    { "PLANO-WEB3" },
+    {
+      (user_vars.global_agenda and user_vars.global_agenda.tag) or "GLOBAL AGENDA",
+      "DESENVOLVIMENTO",
+    },
     s,
     user_vars.layouts[1] -- suit.tile (was [12] = suit.magnifier)
   )
@@ -212,6 +225,12 @@ awful.screen.connect_for_each_screen(
 
     -- ----- LANÇADOR: botão GIF circular ao canto inferior-direito e menu de programmas -----
     s.app_launcher = require("src.organisms.app_launcher")(s)
+
+    -- ----- GLOBAL AGENDA: o écran-agenda da PRIMEIRA tag (véu de fundo GIF +
+    -- baralho de cartas do segundo cérebro do Notion). O organismo mesmo se ata
+    -- ao signal property::selected e só se manifesta na tag homónima; nas
+    -- demais áreas de trabalho tudo permanece tal e qual está. -----
+    s.global_agenda = require("src.organisms.global_agenda")(s)
 
     -- (A MONITORBAR do rodapé foi EXTINCTA por decreto do operador: a sua telemetria vive
     --  ora nos lozangos da barra de cima, supra, e o manuscripto retirou-se a src/_attic/.
