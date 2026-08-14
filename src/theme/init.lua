@@ -127,6 +127,20 @@ screen.connect_signal(
 )
 
 beautiful.init(Theme)
+
+-- ── LEMMA DO PEDIDO PREMATURO (Braga Us) — porque o écran ficava cinzento ──
+-- O `awful.screen` mantém um gancho `request::wallpaper::connected`: tão logo se
+-- ligue um manejador, elle o invoca IMMEDIATAMENTE para cada écran já existente.
+-- Ora, aquella ligação (acima) precede `beautiful.init` — donde, no instante do
+-- retro-pedido, `beautiful.wallpaper` era ainda NIL e o manejador retornava sem
+-- pintar. Nenhum outro pedido se emittia depois (só mudança de geometria ou de
+-- écran o faria), e assim o papel de parede jamais se pintava: restava o fundo
+-- cru do servidor X (aquelle cinza 0x808080).
+-- A cura: emittido o thema, tornar a pedir o papel de parede a cada écran. A
+-- operação é idempotente e independe da ordem de carregamento. Q.E.D.
+for s in screen do
+  s:emit_signal('request::wallpaper', 'theme_ready')
+end
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
 --   e Geómetra desta Casa. Manuscripto lavrado no Anno da Graça de MDCCCXCVIII.
