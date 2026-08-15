@@ -102,7 +102,7 @@ user_vars = {
     deck_h = 53,          -- deck de telemetria do rodapé: ~10% mais alto que a barra do topo
                           -- (decreto do operador). UMA linha por módulo, gráfico ao fundo.
                           -- Cobre a barra rasa; struts INTACTOS.
-    deck_snap = 30,       -- pressa do tween do baralho (decaimento/s; ~100ms de assento)
+    deck_duration = 0.12, -- duração máxima do trajecto entre cartas, em segundos
     deck_fps = 60,        -- cadência máxima do baralho; evita leiaute a 165 Hz
     graph_fps = 30,       -- cadência visual da telemetria; dados chegam a 1 Hz
     cache_ttl = 300,      -- segundos após sair da agenda até descartar os quadros do GIF de fundo
