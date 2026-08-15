@@ -61,6 +61,7 @@ local shapes    = require("src.tools.shapes")
 local scale_box = require("src.molecules.scale_box")
 local agenda_store = require("src.tools.agenda_store")
 local cache_manifest = require("src.tools.frame_cache_manifest")
+local frame_governor = require("src.tools.frame_governor")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -82,7 +83,9 @@ local GIF_SIGNATURE = cache_manifest.assinatura(GIF_PATH, GIF_STRIDE)
 
 -- O baralho não persegue a taxa physica do monitor: cada passo invalida o
 -- leiaute das cartas, donde 165 chamadas seriam trabalho sem ganho perceptível.
-local DECK_FPS = math.max(20, tonumber(user_vars.game_mode and user_vars.game_mode.deck_fps) or 60)
+local GM = (user_vars and user_vars.game_mode) or {}
+local DECK_FPS_MODES = GM.deck_fps_modes or { tonumber(GM.deck_fps) or 60, 45, 30 }
+local DECK_FPS = math.max(20, tonumber(DECK_FPS_MODES[1]) or 60)
 local DECK_DT = 1 / DECK_FPS
 local DECK_DURATION = math.max(0.05,
   tonumber(user_vars.game_mode and user_vars.game_mode.deck_duration) or 0.12)
@@ -192,6 +195,13 @@ return function(s)
 
   local geo = s.geometry
   local W, H = geo.width, geo.height
+  local modo_de_qualidade = 1
+  local governador = frame_governor.novo {
+    janela = GM.quality_window,
+    limite_alto = GM.quality_high,
+    limite_baixo = GM.quality_low,
+    ao_mudar = function(modo) modo_de_qualidade = modo end,
+  }
 
   local CW = dpi(430)           -- largura de toda carta do baralho
   local refreshers = {}         -- as funcções de refresco, uma por carta
@@ -1117,15 +1127,19 @@ return function(s)
     end
   end
 
-  local inicio_da_animacao, posicao_inicial
+  local inicio_da_animacao, posicao_inicial, ultimo_quadro
   local function animate()
     inicio_da_animacao = GLib.get_monotonic_time()
+    ultimo_quadro = inicio_da_animacao
     posicao_inicial = pos
     if anim_timer and anim_timer.started then return end
     anim_timer = anim_timer or gears.timer {
       timeout  = DECK_DT,
       callback = function()
-        local fraccao = (GLib.get_monotonic_time() - inicio_da_animacao)
+        local agora = GLib.get_monotonic_time()
+        governador:observar((agora - ultimo_quadro) / 1e6, DECK_DT)
+        ultimo_quadro = agora
+        local fraccao = (agora - inicio_da_animacao)
           / (DECK_DURATION * 1e6)
         if fraccao >= 1 then
           pos = target
@@ -1369,6 +1383,7 @@ return function(s)
     deck_is_animating = function()
       return anim_timer ~= nil and anim_timer.started
     end,
+    quality_mode = function() return modo_de_qualidade end,
   }
 end
 -- ══════════════════════════════════════════════════════════════════════════
