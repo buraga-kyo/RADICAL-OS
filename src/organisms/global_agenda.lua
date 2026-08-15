@@ -75,10 +75,15 @@ local STATE_PATH = CONFIG_DIR .. "src/assets/global_agenda_state.lua"
 local _cache     = os.getenv("XDG_CACHE_HOME") or ((os.getenv("HOME") or "/tmp") .. "/.cache")
 local FRAMES_DIR = _cache .. "/awesome/agenda_bg_v1/"
 
--- A cadência do baralho segue o token do game mode (60 por defeito: o véu é o
--- écran INTEIRO — repintá-lo a 165 qps por software seria dissipação; a 60, o
--- olho não distingue n'um deck).
-local DECK_DT    = 1 / (tonumber(user_vars.game_mode and user_vars.game_mode.fps) or 60)
+-- A cadência do baralho: game_mode.fps, ou a TAXA NATIVA do monitor (decreto
+-- do operador: «tudo FLUIDO SEM DELAY» — e o fit congelado do scale_box tornou
+-- o tick barato: só matriz + pintura, nenhuma re-medição de Pango).
+local GM_FPS = tonumber(user_vars.game_mode and user_vars.game_mode.fps)
+  or tonumber(user_vars.performance and user_vars.performance.refresh_rate) or 60
+local DECK_DT = 1 / GM_FPS
+-- A pressa do tween (decaimento exponencial por segundo): 30 assenta em ~100ms
+-- — vivo á roda, sem borracha. Token game_mode.deck_snap.
+local DECK_SNAP = tonumber(user_vars.game_mode and user_vars.game_mode.deck_snap) or 30
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO I — DO ESTADO PERSISTENTE (o pergaminho mutável)
@@ -1139,8 +1144,8 @@ return function(s)
   end
 
   -- A animação: aproximação exponencial (o mesmo temperamento do lançador),
-  -- a 60 qps — o véu é o écran inteiro, e 165 qps seriam dissipação térmica.
-  local ALPHA = 1 - math.exp(-12 * DECK_DT)
+  -- á taxa do monitor e com a pressa de DECK_SNAP (vide os tokens, supra).
+  local ALPHA = 1 - math.exp(-DECK_SNAP * DECK_DT)
   local anim_timer
   local function animate()
     if anim_timer and anim_timer.started then return end

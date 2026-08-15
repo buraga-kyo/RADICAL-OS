@@ -382,6 +382,10 @@ local function line_graph(args)
     local f = scroll and self._phase or 0
     local use_cache = scroll and CAIRO ~= nil
     local cap = series[1] and series[1].n or 0
+    -- deposita os degraus da quantização do set_phase (4 por pixel de passo)
+    if scroll and cap >= 3 then
+      self._phase_steps = math.max(24, math.ceil(4 * (pw / (cap - 2))))
+    end
 
     -- grelha (kit LineGraph): 3 horizontaes em 25/50/75% sobre p.grid (alpha
     -- 0.22/0.12/0.22) + 3 verticaes nas mesmas fracções sobre p.v400 @0.06.
@@ -559,10 +563,17 @@ local function line_graph(args)
   --   DOMÍNIO: f em [0,1], fracção decorrida do intervalo de amostragem (o dono a
   --   computa pelo relógio monotónico ancorado no POUSO da amostra). EFEITO: desloca
   --   a janela e pede redesenho — os graphos irmãos no MESMO wibox coalescem num só
-  --   repaint. f idêntica é absorvida sem custo.
+  --   repaint. QUANTIZAÇÃO AO QUARTO DE PIXEL: o laço do dono bate á taxa do
+  --   monitor (165), mas o passo do scroll é sub-pixel (~0,04px/quadro) — repintar
+  --   quadros cujo deslocamento visível não mudou 0,25px é dissipação pura. O draw
+  --   deposita em _phase_steps quantos degraus de 1/4px cabem no intervalo
+  --   (4*step, piso 24); f quantiza-se a esses degraus e os iguais absorvem-se
+  --   sem custo — o bilinear do blit verte os 0,25px em movimento liso. Q.E.D.
   function w:set_phase(f2)
     if not scroll then return end
     if f2 < 0 then f2 = 0 elseif f2 > 1 then f2 = 1 end
+    local steps = self._phase_steps
+    if steps then f2 = math.floor(f2 * steps) / steps end
     if f2 == self._phase then return end
     self._phase = f2
     self:emit_signal("widget::redraw_needed")

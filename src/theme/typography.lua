@@ -83,10 +83,10 @@ return {
   game_tag     = mono..", ExtraBold 16", -- aba de tag grande da barra do topo
   game_clock   = mono..", ExtraBold 20", -- relógio HH:MM:SS da barra do topo
   game_wordmark= disp.." 28",            -- wordmark Xirod (barra do topo e écran de carga)
-  game_readout = mono..", ExtraBold 26", -- leitura grande dos módulos do deck
-  game_unit    = mono..", Bold 11",      -- prefixo/unidade da leitura grande
-  game_lbl     = disp.." 13",            -- marca do módulo (GPU/CPU/…) em Xirod, peça de marca
-  game_sub     = mono..", Bold 9",       -- células/sub-rótulos do deck
+  game_readout = mono..", ExtraBold 16", -- leitura grande dos módulos do deck (era 26 no deck de 340px)
+  game_unit    = mono..", Bold 9",       -- prefixo/unidade da leitura grande
+  game_lbl     = disp.." 11",            -- marca do módulo (GPU/CPU/…) em Xirod, peça de marca
+  game_sub     = mono..", Bold 8",       -- células/sub-rótulos do deck raso
   game_status  = mono..", ExtraBold 12", -- linha de estado do écran de carga
 
   -- ── Funcção `display` — a fonte de marca, ao serviço de Braga Us ─────────

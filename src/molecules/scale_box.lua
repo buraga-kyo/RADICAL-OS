@@ -16,11 +16,21 @@
 --  operam por matriz; de scale, nada). Ora a hierarchia já sabe pintar e ROTEAR
 --  O RATO atravez de qualquer matriz — donde esta molécula se limita a duas
 --  demonstrações:
---    fit    : mede-se o filho no espaço DILATADO (w/s, h/s) e devolve-se a
---             medida CONTRAHIDA (cw*s, ch*s) — a caixa occupa o que o filho
---             occuparia, multiplicado pela escala. Q.E.D.
+--    fit    : mede-se o filho na medida BASE (w, h), INDEPENDENTE da escala, e
+--             devolve-se a medida base. LEMMA DO FIT CONGELADO (Braga Us): o
+--             fit de outr'ora media no espaço dilatado (w/s, h/s) — com s
+--             contínuo durante o tween, CADA tick era cache-miss do fit e
+--             re-media a subárvore INTEIRA do filho (Pango de ~40 caixas por
+--             carta, 60x/s: o "scroll escroto" do baralho). Com a medida
+--             constante, o cache acerta sempre; a escala vive SÓ na matriz.
+--             INVARIANTE: para s <= 1 o conteúdo pintado jaz DENTRO da caixa
+--             base, ancorado ao canto sup-esquerdo — quem posiciona (o deck)
+--             já centra por (medida_base * s), donde a posição visual é a
+--             MESMA de outr'ora. Para s > 1 o conteúdo transborda a caixa
+--             (o deck jamais excede 1).
 --    layout : colloca-se o filho por place_widget_via_matrix(create_scale(s,s)),
---             e a hierarchia encarrega-se do resto (pintura E input).
+--             leiautado na medida base — e a hierarchia encarrega-se do resto
+--             (pintura E input). Mudar a escala custa só a matriz.
 --
 --  Da maneira de invocar:
 --    local scale_box = require("src.molecules.scale_box")
@@ -42,19 +52,19 @@ local function new(child)
   box._child = child
   box._scale = 1
 
-  -- Mede o filho no espaço dilatado; devolve a medida contrahida pela escala.
+  -- Mede o filho na medida BASE, alheia á escala (vide o LEMMA DO FIT
+  -- CONGELADO no cabeçalho): medida constante = cache de fit sempre certeiro.
   function box:fit(ctx, w, h)
-    local s = self._scale
     if not self._child then return 0, 0 end
-    local cw, ch = base.fit_widget(self, ctx, self._child, w / s, h / s)
-    return cw * s, ch * s
+    return base.fit_widget(self, ctx, self._child, w, h)
   end
 
-  -- Colloca o filho atravez da matriz de escala; input roteado pela hierarchia.
+  -- Colloca o filho na medida base atravez da matriz de escala; input roteado
+  -- pela hierarchia (a matriz cobre pintura E rato).
   function box:layout(_, w, h)
     local s = self._scale
     if not self._child then return {} end
-    return { base.place_widget_via_matrix(self._child, matrix.create_scale(s, s), w / s, h / s) }
+    return { base.place_widget_via_matrix(self._child, matrix.create_scale(s, s), w, h) }
   end
 
   function box:get_children() return { self._child } end

@@ -39,8 +39,10 @@ local Icon  = require("src.tools.icons")
 local GLib  = require("lgi").GLib
 
 local GM       = (user_vars and user_vars.game_mode) or {}
-local FPS      = tonumber(GM.fps) or 60
-local DECK_H   = tonumber(GM.deck_h) or 340
+-- fps omittido = a taxa nativa do monitor («tudo FLUIDO SEM DELAY»)
+local FPS      = tonumber(GM.fps)
+  or tonumber(user_vars.performance and user_vars.performance.refresh_rate) or 60
+local DECK_H   = tonumber(GM.deck_h) or 53
 local INTERVAL = tonumber(GM.sample_interval) or 1
 local HEAVY    = math.max(1, math.floor(tonumber(GM.heavy_mult) or 2))
 local SAMPLES  = 120 -- pontos visíveis; cada anel semeia SAMPLES+1 (o entrante do scroll)
@@ -97,9 +99,9 @@ return function(s, opts)
     -- cabeçalho: identidade á esquerda, leitura grande á dextra
     local label_tb = wibox.widget { text = cfg.label, font = ft.game_lbl, valign = "center", widget = wibox.widget.textbox }
     local id_block = wibox.widget {
-      { Icon(cfg.icon, { size = dpi(14), color = cfg.colors[1] }), valign = "center", widget = wibox.container.place },
+      { Icon(cfg.icon, { size = dpi(11), color = cfg.colors[1] }), valign = "center", widget = wibox.container.place },
       { label_tb, fg = p.text_bright, widget = wibox.container.background },
-      spacing = dpi(8),
+      spacing = dpi(6),
       layout  = wibox.layout.fixed.horizontal,
     }
     local bigp = wibox.widget { text = "",   font = ft.game_unit,    valign = "center", widget = wibox.widget.textbox }
@@ -121,7 +123,7 @@ return function(s, opts)
     }
 
     -- rodapé: quatro células chave·valor
-    local cell_vals, cell_row = {}, { spacing = dpi(18), layout = wibox.layout.fixed.horizontal }
+    local cell_vals, cell_row = {}, { spacing = dpi(12), layout = wibox.layout.fixed.horizontal }
     for i = 1, 4 do
       local ck = wibox.widget { text = cfg.cells[i] or "", font = ft.game_sub, valign = "center", widget = wibox.widget.textbox }
       local cv = wibox.widget { text = "--", font = ft.game_sub, valign = "center", widget = wibox.widget.textbox }
@@ -149,22 +151,26 @@ return function(s, opts)
       cr:rectangle(0, 0, w, h); cr:fill()
     end
 
-    local body = wibox.widget {
-      {
-        { header, forced_height = dpi(44), widget = wibox.container.background },
-        {
-          { graph, darken, layout = wibox.layout.stack },
-          top = dpi(4), bottom = dpi(4),
-          widget = wibox.container.margin,
-        },
-        { wibox.widget(cell_row), forced_height = dpi(24), widget = wibox.container.background },
-        layout = wibox.layout.align.vertical,
-        expand = "inside",
-      },
+    -- DECK DE UMA LINHA (53px por decreto: ~10% sobre a barra do topo — o
+    -- desenho da doca rasa do attic, em corpo maior): o gráfico rolante é o
+    -- FUNDO de altura plena; por cima, uma só linha [íco+marca | leitura].
+    -- As quatro células NÃO se assentam na árvore — os textboxes seguem
+    -- instanciados, de sorte que set_cell/set_cells continuem válidos e os
+    -- parsers não careçam de emenda (o contracto do attic). — Braga Us.
+    local _ = cell_row -- (fóra da árvore; vide o escólio supra)
+    local line = wibox.widget {
+      header,
       left  = cfg.first and dpi(mt.mon_mod_pad_first or 26) or dpi(mt.mon_mod_pad or 18) + TIP_LG,
       right = dpi(mt.mon_mod_pad or 18) + TIP_LG,
-      top = dpi(10), bottom = dpi(8),
       widget = wibox.container.margin,
+    }
+    -- o stack estica a linha á altura plena do módulo; os textboxes (todos
+    -- valign="center") centram o texto por si — centrador algum é necessário.
+    local body = wibox.widget {
+      graph,
+      darken,
+      line,
+      layout = wibox.layout.stack,
     }
 
     -- a fórma do chevron: o 1º módulo abre convexo; os demais recebem a concha
@@ -508,7 +514,7 @@ echo "CORES:$(nproc 2>/dev/null)"
   s:connect_signal("property::geometry", on_geometry)
 
   -- ── A API DO GAME_MODE ────────────────────────────────────────────────────
-  local api = { deck = deck }
+  local api = { deck = deck, _mods = MODULES }
 
   function api:start()
     if active then return end
