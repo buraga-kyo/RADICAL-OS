@@ -196,7 +196,10 @@ return function(s, opts)
   -- ── O PODER (terminus da fita direita) ────────────────────────────────────
   local power_seg = chevron_seg {
     content = wibox.widget {
-      Icon("power", { size = dpi(20), color = p.launcher_ring_on or p.data3 }),
+      -- Glypho GROSSO (o mesmo que a barra rasa adoptou): o de origem traça o annel com
+      -- duas unidades sobre vinte e quatro e, ainda a vinte pixels, lê-se magro ao lado
+      -- das abas de corpo pleno. Corpo 22 sobre aba de 40 — que aqui ha altura de sobra.
+      Icon("power_bold", { size = dpi(22), color = p.launcher_ring_on or p.data3 }),
       valign = "center",
       widget = wibox.container.place,
     },
