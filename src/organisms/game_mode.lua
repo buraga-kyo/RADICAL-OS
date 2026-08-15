@@ -46,6 +46,7 @@ return function(s, deps)
     deck_step = agenda and agenda.deck_step,
     deck_home = agenda and agenda.deck_home,
     deck_is_animating = agenda and agenda.deck_is_animating,
+    quality_mode = agenda and agenda.quality_mode,
   }
 
   local function build()

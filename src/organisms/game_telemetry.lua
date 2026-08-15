@@ -40,9 +40,10 @@ local Icon  = require("src.tools.icons")
 local GLib  = require("lgi").GLib
 
 local GM       = (user_vars and user_vars.game_mode) or {}
+local GRAPH_FPS_MODES = GM.graph_fps_modes or { tonumber(GM.graph_fps) or 30, 20, 12 }
 -- O graphico só acorda quando pode produzir deslocamento perceptível; a taxa
 -- do monitor não governa uma série cujas amostras chegam uma vez por segundo.
-local FPS      = math.max(12, tonumber(GM.graph_fps) or 30)
+local FPS      = math.max(12, tonumber(GRAPH_FPS_MODES[1]) or 30)
 local DECK_H   = tonumber(GM.deck_h) or 53
 local INTERVAL = tonumber(GM.sample_interval) or 1
 local HEAVY    = math.max(1, math.floor(tonumber(GM.heavy_mult) or 2))
@@ -458,6 +459,9 @@ echo "CORES:$(nproc 2>/dev/null)"
     timeout   = 1 / FPS,
     autostart = false,
     callback  = function()
+      local modo = opts.quality_mode and opts.quality_mode() or 1
+      local fps = math.max(12, tonumber(GRAPH_FPS_MODES[modo]) or FPS)
+      if render_timer.timeout ~= 1 / fps then render_timer.timeout = 1 / fps end
       if opts.deck_is_animating and opts.deck_is_animating() then return end
       if not last_sample_us then return end
       local f = (GLib.get_monotonic_time() - last_sample_us) / (INTERVAL * 1e6)
