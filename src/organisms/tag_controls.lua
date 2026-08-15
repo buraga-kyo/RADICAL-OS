@@ -48,9 +48,30 @@ local SHELL = shapes.chamfer(dpi(mt.chamfer), { tl = false, tr = true, br = true
 -- concha em corpo pleno (abas de 40px); d'onde as medidas hão-de nascer da altura
 -- pedida, e não de um token global. É o mesmo remédio que o chevron_seg já adopta
 -- com o seu `height`/`tip` por instância.
+-- ── DA ESCALA DAS PROPORÇÕES (emenda de Braga Us) ───────────────────────────
+-- Não basta derivar da altura o botão e o íco: as demais medidas — a folga do botão,
+-- a largura da faixa de perigo, as guarnições e o intervallo — continuavam CRÁVADAS
+-- nos tokens da fita rasa, que foram talhados para dezoito pixels. Erguida a concha a
+-- quarenta, as razões desandaram todas: o botão, cuja folga é constante, engordava até
+-- encher a concha (32 sobre 38); a faixa, de cinco pixels, adelgaçava de 31 para 13
+-- centésimos da altura; e a guarnição esquerda, de vinte, mal sobrava do recúo de
+-- dezesseis com que a concha se mete sob a última aba — donde o «início do menu»
+-- parecia decepado. Foi o que o operador viu, e com razão.
+--   POSTULADO: seja k = altura_pedida / altura_da_fita_rasa. Toda medida secundária
+--   se multiplica por k, de sorte que a concha grande seja SEMELHANTE á pequena — a
+--   mesma figura, ampliada, e não a mesma figura com miudezas fóra de escala.
+--   INVARIANTE: sendo k = 1 (a fita rasa), devolve-se dpi(v) TAL E QUAL, sem
+--   arredondamento algum — donde o chamador pregresso conserva o resultado
+--   byte-a-byte, a qualquer dpi, inclusive nos que produzem fracções. Q.E.D.
 local function dims_for(row_h)
+  local k = row_h / dpi(mt.topbar_row_h)
+  local function sc(v)
+    local px = dpi(v)
+    if k == 1 then return px end
+    return math.max(1, math.floor(px * k + 0.5))
+  end
   local inner_h = row_h - 2 * dpi(mt.tagctl_edge)
-  local btn     = inner_h - 2 * dpi(mt.tagctl_btn_pad)
+  local btn     = inner_h - 2 * sc(mt.tagctl_btn_pad)
   -- Gradiente vertical dos botões. Domínio: as duas côres-extremo. Contra-domínio: a
   -- descripção de padrão linear que o wibox verte por gears.color. Vestidos com o
   -- HORIZONTE (decreto do operador): repouso = poente apagado (deep, tinta clara);
@@ -59,7 +80,10 @@ local function dims_for(row_h)
     return { type = "linear", from = { 0, 0 }, to = { 0, btn }, stops = { { 0, a }, { 1, b } } }
   end
   return {
-    row_h = row_h, inner_h = inner_h, btn = btn, icon = math.max(1, btn - dpi(2)),
+    row_h = row_h, inner_h = inner_h, btn = btn,
+    icon = math.max(1, btn - sc(2)),   -- o recúo do íco escala com o resto (vide supra)
+    haz_w = sc(mt.haz_w), haz_band = sc(mt.haz_band),
+    pad_l = sc(mt.tagctl_pad_l), pad_r = sc(mt.tagctl_pad_r), gap = sc(mt.tagctl_gap),
     rest = grad(p.data4_deep, p.data3_deep),
     hover = grad(p.data4, p.data3),
     active = grad(p.glow_hot, p.data6),
@@ -176,13 +200,13 @@ return function(s, opts)
   -- donde os botões, cada um em seu invólucro de centragem, se centram contra a faixa.
   local haz = wibox.widget {
     bg = p.transparent,
-    forced_width = dpi(mt.haz_w), forced_height = dm.inner_h,
+    forced_width = dm.haz_w, forced_height = dm.inner_h,
     shape = function(cr, w, h) -- clip kit: polygon(2px 0, 100% 0, calc(100%-2px) 100%, 0 100%)
       cr:move_to(dpi(2), 0); cr:line_to(w, 0); cr:line_to(w - dpi(2), h); cr:line_to(0, h); cr:close_path()
     end,
     bgimage = function(_, cr, w, h)
       -- listras no LARANJA do poente (decreto do horizonte), sobre a treva bevel_lo.
-      shapes.hazard(cr, w, h, { color = p.data3, color2 = p.bevel_lo, band = dpi(mt.haz_band), gap = dpi(mt.haz_band) })
+      shapes.hazard(cr, w, h, { color = p.data3, color2 = p.bevel_lo, band = dm.haz_band, gap = dm.haz_band })
     end,
     widget = wibox.container.background,
   }
@@ -201,7 +225,7 @@ return function(s, opts)
     haz,
     vcenter(add_button), vcenter(remove_button),
     vcenter(move_left_button), vcenter(move_right_button),
-    spacing = dpi(mt.tagctl_gap),
+    spacing = dm.gap,
     layout  = wibox.layout.fixed.horizontal,
   }
 
@@ -213,7 +237,7 @@ return function(s, opts)
       -- de cada botão faz-se dentro d'ella, por invólucro (vide `vcenter`, supra) — e não
       -- aqui, que centrar a fileira inteira impediria a faixa de tocar as duas orlas.
       content_row,
-      left = dpi(mt.tagctl_pad_l), right = dpi(mt.tagctl_pad_r), -- 31 / 13 (a esquerda recebe a ponta da aba)
+      left = dm.pad_l, right = dm.pad_r, -- a esquerda recebe a ponta da aba (ambas escalam com a altura)
       widget = wibox.container.margin,
     },
     bg    = { type = "linear", from = { 0, 0 }, to = { 0, dm.row_h }, stops = { { 0, p.panel_hi }, { 1, p.panel } } },
