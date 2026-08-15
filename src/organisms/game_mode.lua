@@ -61,7 +61,7 @@ return function(s, deps)
       agenda.on_progress(function(done, total, stage)
         if loader:is_shown() then
           loader:set_progress(done, total, stage)
-          if agenda.is_ready() then loader:hide() end
+          if agenda.is_presentable() then loader:hide() end
         end
       end)
     end
@@ -76,7 +76,7 @@ return function(s, deps)
     telemetry:start()
     -- o loader SÓ quando ha trabalho (cache frio ou pós-TTL); com os quadros
     -- já residentes a entrada é instantânea, sem écran algum.
-    if agenda and agenda.is_ready and not agenda.is_ready() then
+    if agenda and agenda.is_presentable and not agenda.is_presentable() then
       loader:show()
     end
   end
