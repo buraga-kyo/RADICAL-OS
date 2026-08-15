@@ -34,6 +34,7 @@ local ft    = require("src.theme.typography")
 local mt    = require("src.theme.metrics")
 local shapes     = require("src.tools.shapes")
 local format     = require("src.tools.format")
+local proc_sampler = require("src.tools.proc_sampler")
 local line_graph = require("src.molecules.line_graph")
 local Icon  = require("src.tools.icons")
 local GLib  = require("lgi").GLib
@@ -276,7 +277,7 @@ return function(s, opts)
   local last_gpu = 0
   local tick, active, geracao = 0, false, 0
   local last_sample_us = nil
-  local sonda_simples_em_voo, sonda_pesada_em_voo, sonda_rede_em_voo
+  local sonda_pesada_em_voo, sonda_rede_em_voo
 
   local function parse_cpu(out)
     out = out or ""
@@ -416,9 +417,6 @@ return function(s, opts)
   end
 
   -- ── AS SONDAS FUNDIDAS (cópia do attic:857-901; regras no cabeçalho) ──────
-  local SAMPLE_1S = "echo '@@CPU'; cat /proc/stat 2>/dev/null | head -n 1; "
-                 .. "echo '@@MEM'; cat /proc/meminfo 2>/dev/null; "
-                 .. "echo '@@NET'; cat /proc/net/dev 2>/dev/null"
   local SAMPLE_HEAVY = [[
 echo '@@GPU'; nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,clocks.current.graphics,memory.used,memory.total,fan.speed --format=csv,noheader,nounits 2>/dev/null
 echo '@@CPUX'
@@ -434,19 +432,12 @@ echo "CORES:$(nproc 2>/dev/null)"
     -- Cada leva recebe o sello da entrada corrente; respostas d'uma estadia
     -- anterior morrem ainda que cheguem depois da reentrada na tag.
     local geracao_da_sonda = geracao
-    if not sonda_simples_em_voo then
-      sonda_simples_em_voo = geracao_da_sonda
-      awful.spawn.easy_async_with_shell(SAMPLE_1S, function(out)
-        if sonda_simples_em_voo == geracao_da_sonda then sonda_simples_em_voo = nil end
-        if not active or geracao_da_sonda ~= geracao then return end
-        last_sample_us = GLib.get_monotonic_time()
-        out = out or ""
-        parse_cpu(out:match("@@CPU%s*(.-)@@MEM") or "")
-        parse_mem(out:match("@@MEM%s*(.-)@@NET") or "")
-        parse_net(out:match("@@NET%s*(.*)$") or "")
-        mod_gpu.push(1, last_gpu)
-      end)
-    end
+    local cpu_crua, memoria_crua, rede_crua = proc_sampler.amostrar()
+    last_sample_us = GLib.get_monotonic_time()
+    parse_cpu(cpu_crua)
+    parse_mem(memoria_crua)
+    parse_net(rede_crua)
+    mod_gpu.push(1, last_gpu)
     if tick % HEAVY == 1 and not sonda_pesada_em_voo then
       sonda_pesada_em_voo = geracao_da_sonda
       awful.spawn.easy_async_with_shell(SAMPLE_HEAVY, function(out)
