@@ -254,6 +254,7 @@ return function(s)
   local gif_surfaces, gif_frame, gif_w, gif_h = {}, 1, 1024, 576
   local gif_timer, gif_load_timer
   local gif_requested = false
+  local geracao_da_carga = 0
   -- Um cairo.Pattern POR QUADRO, forjado UMA vez no pouso do PNG (com o filtro
   -- NEAREST já assente): o antigo cr:get_source() engendrava um invólucro lgi
   -- novo A CADA DESENHO do écran inteiro. — Braga Us.
@@ -343,7 +344,7 @@ return function(s)
   -- Carga assíncrona: um quadro por tique de 1 ms (jamais se trava o laço).
   -- Reporta o progresso por quadro — sucesso OU falha avançam o contador, de
   -- sorte que o écran-de-carga jamais estanca n'um PNG corrompido.
-  local function load_surfaces_async(paths)
+  local function load_surfaces_async(paths, geracao_pedida)
     if gif_load_timer then gif_load_timer:stop() end
     local index = 1
     gif_total, gif_done, gif_ready = #paths, 0, false
@@ -352,6 +353,10 @@ return function(s)
       timeout   = 0.001,
       autostart = true,
       callback  = function()
+        if geracao_pedida ~= geracao_da_carga then
+          gif_load_timer:stop(); gif_load_timer = nil
+          return
+        end
         if index <= #paths then
           local ok, surf = pcall(gears.surface.load_uncached, paths[index])
           if ok and surf then
@@ -381,6 +386,8 @@ return function(s)
   local function ensure_gif()
     if gif_requested then return end
     gif_requested = true
+    geracao_da_carga = geracao_da_carga + 1
+    local geracao_pedida = geracao_da_carga
     local dq = string.format("%q", FRAMES_DIR)
     -- O MARCADOR .done: um convert INTERROMPIDO (queda de luz, kill) deixa
     -- PNGs parciaes que a contagem nua aceitaria como cache válido — e o cyclo
@@ -388,13 +395,14 @@ return function(s)
     awful.spawn.easy_async_with_shell(
       "[ -f " .. dq .. ".done ] && ls " .. dq .. "*.png 2>/dev/null | wc -l || echo 0",
       function(stdout)
+      if geracao_pedida ~= geracao_da_carga then return end
       local cached = tonumber(stdout:match("%d+")) or 0
       local function collect(n)
         local paths = {}
         for i = 0, n - 1, GIF_STRIDE do
           paths[#paths + 1] = string.format("%sframe_%04d.png", FRAMES_DIR, i)
         end
-        load_surfaces_async(paths)
+        load_surfaces_async(paths, geracao_pedida)
       end
       if cached > 0 then
         collect(cached)
@@ -407,6 +415,7 @@ return function(s)
           "mkdir -p %s && { convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && touch %s.done; }; ls %s*.png 2>/dev/null | wc -l",
           dq, GIF_PATH, dq, dq, dq)
         awful.spawn.easy_async_with_shell(cmd, function(out)
+          if geracao_pedida ~= geracao_da_carga then return end
           local n = tonumber(out:match("%d+")) or 0
           if n > 0 then
             collect(n)
@@ -432,6 +441,7 @@ return function(s)
   -- convert), por trás do écran-de-carga. JAMAIS evicta com o véu á vista.
   local function release_frames()
     if overlay and overlay.visible then return end
+    geracao_da_carga = geracao_da_carga + 1
     gif_stop()
     if gif_load_timer then gif_load_timer:stop(); gif_load_timer = nil end
     gif_surfaces, gif_patterns = {}, {}
