@@ -274,7 +274,7 @@ return function(s, opts)
   local prev_cpu_total, prev_cpu_idle = nil, nil
   local prev_rx, prev_tx, prev_net_time = nil, nil, nil
   local last_gpu = 0
-  local tick, active = 0, false
+  local tick, active, geracao = 0, false, 0
   local last_sample_us = nil
 
   local function parse_cpu(out)
@@ -391,7 +391,7 @@ return function(s, opts)
     mod_net.push(2, up_rate   / 1024) -- trás (lima): upload, escala partilhada
   end
 
-  local function update_net_extra()
+  local function update_net_extra(geracao_da_sonda)
     local script = [[
       GW=$(ip route 2>/dev/null | awk '/^default/{print $3; exit}')
       P=
@@ -402,7 +402,7 @@ return function(s, opts)
       echo "CONN:$(ss -tn 2>/dev/null | grep -c ESTAB)"
     ]]
     awful.spawn.easy_async_with_shell(script, function(out)
-      if not active then return end
+      if not active or geracao_da_sonda ~= geracao then return end
       out = out or ""
       local ping = tonumber(out:match("PING:([%d%.]+)"))
       local conn = tonumber(out:match("CONN:(%d+)"))
@@ -427,8 +427,11 @@ echo "CORES:$(nproc 2>/dev/null)"
 
   local function sample_tick()
     tick = tick + 1
+    -- Cada leva recebe o sello da entrada corrente; respostas d'uma estadia
+    -- anterior morrem ainda que cheguem depois da reentrada na tag.
+    local geracao_da_sonda = geracao
     awful.spawn.easy_async_with_shell(SAMPLE_1S, function(out)
-      if not active then return end
+      if not active or geracao_da_sonda ~= geracao then return end
       -- a âncora da FASE: o pouso REAL da amostra (não o disparo do timer),
       -- de sorte que o jitter do fork não degraua a rolagem.
       last_sample_us = GLib.get_monotonic_time()
@@ -442,12 +445,12 @@ echo "CORES:$(nproc 2>/dev/null)"
     end)
     if tick % HEAVY == 1 then
       awful.spawn.easy_async_with_shell(SAMPLE_HEAVY, function(out)
-        if not active then return end
+        if not active or geracao_da_sonda ~= geracao then return end
         out = out or ""
         parse_gpu(out:match("@@GPU%s*(.-)@@CPUX") or "")
         parse_cpu_extra(out:match("@@CPUX%s*(.*)$") or "")
       end)
-      update_net_extra()
+      update_net_extra(geracao_da_sonda)
     end
   end
 
@@ -520,7 +523,7 @@ echo "CORES:$(nproc 2>/dev/null)"
 
   function api:start()
     if active then return end
-    active, tick = true, 0
+    active, tick, geracao = true, 0, geracao + 1
     sample_tick() -- amostra imediata (semeia contadores; a 2ª já produz deltas)
     sample_timer:start()
     render_timer:start()
