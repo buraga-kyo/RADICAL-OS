@@ -232,6 +232,12 @@ awful.screen.connect_for_each_screen(
     -- demais áreas de trabalho tudo permanece tal e qual está. -----
     s.global_agenda = require("src.organisms.global_agenda")(s)
 
+    -- ----- GAME MODE: a metamorphose da GLOBAL AGENDA em systema pleno (barra
+    -- grande ao topo, deck de telemetria grande ao rodapé, écran de carga).
+    -- A ORDEM É LOAD-BEARING: conecta property::selected DEPOIS da agenda
+    -- (supra), donde o véu mapeia primeiro e as barras pousam por cima. -----
+    s.game_mode = require("src.organisms.game_mode")(s, { agenda = s.global_agenda })
+
     -- (A MONITORBAR do rodapé foi EXTINCTA por decreto do operador: a sua telemetria vive
     --  ora nos lozangos da barra de cima, supra, e o manuscripto retirou-se a src/_attic/.
     --  Com ella se foram quatro line_graph, o relógio de 1s, o pulso REC de 1,4s, os
