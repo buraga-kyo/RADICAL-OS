@@ -75,12 +75,10 @@ local STATE_PATH = CONFIG_DIR .. "src/assets/global_agenda_state.lua"
 local _cache     = os.getenv("XDG_CACHE_HOME") or ((os.getenv("HOME") or "/tmp") .. "/.cache")
 local FRAMES_DIR = _cache .. "/awesome/agenda_bg_v1/"
 
--- A cadência do baralho: game_mode.fps, ou a TAXA NATIVA do monitor (decreto
--- do operador: «tudo FLUIDO SEM DELAY» — e o fit congelado do scale_box tornou
--- o tick barato: só matriz + pintura, nenhuma re-medição de Pango).
-local GM_FPS = tonumber(user_vars.game_mode and user_vars.game_mode.fps)
-  or tonumber(user_vars.performance and user_vars.performance.refresh_rate) or 60
-local DECK_DT = 1 / GM_FPS
+-- O baralho não persegue a taxa physica do monitor: cada passo invalida o
+-- leiaute das cartas, donde 165 chamadas seriam trabalho sem ganho perceptível.
+local DECK_FPS = math.max(20, tonumber(user_vars.game_mode and user_vars.game_mode.deck_fps) or 60)
+local DECK_DT = 1 / DECK_FPS
 -- A pressa do tween (decaimento exponencial por segundo): 30 assenta em ~100ms
 -- — vivo á roda, sem borracha. Token game_mode.deck_snap.
 local DECK_SNAP = tonumber(user_vars.game_mode and user_vars.game_mode.deck_snap) or 30
