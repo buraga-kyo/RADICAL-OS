@@ -62,6 +62,7 @@ local scale_box = require("src.molecules.scale_box")
 local agenda_store = require("src.tools.agenda_store")
 local cache_manifest = require("src.tools.frame_cache_manifest")
 local frame_governor = require("src.tools.frame_governor")
+local agenda_rules = require("src.tools.agenda_rules")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -94,7 +95,7 @@ local DECK_DURATION = math.max(0.05,
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO I — DO ESTADO PERSISTENTE (o pergaminho mutável)
 -- ══════════════════════════════════════════════════════════════════════════
-local function today() return os.date("%Y-%m-%d") end
+local today = agenda_rules.hoje
 
 local state
 local function fresh_state()
@@ -158,34 +159,9 @@ local function coins() return math.max(0, math.floor(state.xp) - math.floor(stat
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO III — DO CALENDÁRIO EM LÍNGUA PORTUGUESA (sem depender do locale)
 -- ══════════════════════════════════════════════════════════════════════════
-local DIAS  = { "DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO" }
-local MESES = { "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ" }
-
-local function date_line()
-  local d = os.date("*t")
-  return string.format("%s · %02d %s %d", DIAS[d.wday], d.day, MESES[d.month], d.year)
-end
-
-local function time_block()
-  local h = os.date("*t").hour
-  if h >= 5 and h < 12 then return "☀️ MANHÃ" end
-  if h >= 12 and h < 18 then return "✅ TARDE" end
-  return "🌖 NOITE"
-end
-
--- Minutos até à próxima missão (o 01:00 da leitura conta como o dia seguinte).
-local function next_quest()
-  local now = os.date("*t")
-  local nowm = now.hour * 60 + now.min
-  local best, bestd
-  for _, q in ipairs(DATA.quests) do
-    local hh, mm = q.time:match("^(%d+):(%d+)$")
-    local qm = tonumber(hh) * 60 + tonumber(mm)
-    local delta = (qm - nowm) % 1440
-    if delta > 0 and (not bestd or delta < bestd) then best, bestd = q, delta end
-  end
-  return best, bestd
-end
+local date_line = agenda_rules.linha_da_data
+local time_block = agenda_rules.periodo_do_dia
+local function next_quest() return agenda_rules.proxima_missao(DATA.quests) end
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO IV — DA FÁBRICA (uma por écran primário)
