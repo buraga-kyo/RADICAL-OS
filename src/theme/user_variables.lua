@@ -80,7 +80,7 @@ user_vars = {
   -- ─────────────────────────────────────────────────────────────────────────
   global_agenda = {
     tag = "GLOBAL AGENDA",   -- o nome da tag que ergue o véu (e da tag 1 ao arranque)
-    gif_stride = 1,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
+    gif_stride = 2,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
                              -- nativos 1024x576 ≈ 85 MiB residentes; a residência é SÓ da
                              -- estadia na tag — o game_mode evicta os quadros cache_ttl
                              -- segundos após a sahida. Stride 2 = ~42 MiB e metade dos qps.
