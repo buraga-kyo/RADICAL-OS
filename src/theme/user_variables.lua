@@ -87,6 +87,7 @@ user_vars = {
     gif_interval = 0.06,     -- intervalo por quadro ANTES do stride. MEDIDO por identify:
                              -- delay 6cs por quadro = 16,7 qps nativos (o antigo "10 qps"
                              -- era lenda — o cyclo verdadeiro dura 36 x 0,06 = 2,16 s).
+    gif_load_interval = 0.04,-- respiro entre decodificações no laço principal
     alarm_sound  = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga",
     reward_sound = "/usr/share/sounds/freedesktop/stereo/complete.oga",
   },
