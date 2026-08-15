@@ -99,7 +99,7 @@ local today = agenda_rules.hoje
 
 local state
 local function fresh_state()
-  local api = {
+  return {
     _schema     = 1,
     day         = today(),
     xp          = 0,     -- XP acumulado de toda a campanha
@@ -1349,7 +1349,7 @@ return function(s)
   end
   tag.connect_signal("tagged", ao_receber_cliente)
 
-  return {
+  local api = {
     overlay = overlay,
     show    = show,
     hide    = hide,
