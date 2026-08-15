@@ -187,10 +187,18 @@ return function(s, opts)
     point_left = true,
     hover   = false,
   }
+  -- O pulso de 1s serve a DUAS peças: o relógio (que muda a cada batida) e o
+  -- calendário (que só muda á meia-noite, e por isso se guarda por marca própria).
+  -- `refresh_cal` declara-se adiante; o fecho colhe-o por upvalue, donde a
+  -- declaração local há-de preceder esta linha. — Braga Us.
+  local refresh_cal
   local clock_timer = gears.timer {
     timeout   = 1,
     autostart = false,
-    callback  = function() clock_tb.text = os.date("%H:%M:%S") end,
+    callback  = function()
+      clock_tb.text = os.date("%H:%M:%S")
+      refresh_cal()
+    end,
   }
 
   -- ── O PODER (terminus da fita direita) ────────────────────────────────────
@@ -215,15 +223,68 @@ return function(s, opts)
     on_click   = function() awesome.emit_signal("module::powermenu:show") end,
   }
 
+  -- ── A BANDEJA, O CALENDÁRIO E O ARRANJO DO TECLADO ────────────────────────
+  -- Decreto do operador: os «apps abertos em segundo plano», o calendário e o arranjo
+  -- do teclado hão-de morar AQUI (sahiram todos tres da barra rasa). Cada qual em
+  -- corpo pleno, pelos campos de instância que os commits anteriores lhes abriram.
+  local tray = require("src.organisms.systray")(s, { base_size = dpi(22), pad = dpi(4) })
+  local tray_seg = chevron_seg {
+    content = tray, height = TAB_H, tip = TIP, point_left = true, hover = false,
+  }
+
+  local cal_leaf  = require("src.atoms.cal_leaf")
+  local leaf      = cal_leaf { width = dpi(26), height = dpi(28), font = ft.game_pill }
+  local cal_month = wibox.widget {
+    text = "", font = ft.game_pill, valign = "center", widget = wibox.widget.textbox,
+  }
+  local cal_seg = chevron_seg {
+    content = wibox.widget {
+      { leaf, cal_month, spacing = dpi(8), layout = wibox.layout.fixed.horizontal },
+      fg = p.glow_ice, widget = wibox.container.background,
+    },
+    height = TAB_H, tip = TIP, point_left = true, hover = false,
+  }
+  -- Sem relógio próprio: o pulso de 1s da barra (infra) chama este refresco, e a
+  -- marca de dia+mez trava a reescripta — donde o texto se toca uma vez por dia.
+  local cal_stamp
+  function refresh_cal()          -- (o `local` está declarado junto ao relógio, supra)
+    local stamp = os.date("%d|%b")
+    if stamp == cal_stamp then return end
+    cal_stamp = stamp
+    leaf:set_day(os.date("%d"))
+    cal_month:set_text(string.upper(os.date("%b")))
+  end
+
+  local kb = require("src.molecules.kblayout")(s, {
+    flag_w = dpi(26), flag_h = dpi(18), gap = dpi(8), text_role = "game_pill",
+  })
+  local kb_seg = chevron_seg {
+    content  = kb, height = TAB_H, tip = TIP, point_left = true,
+    on_click = function() awesome.emit_signal("kblayout::toggle") end,
+  }
+
   -- A FITA DIREITA no feitio EXACTO da barra rasa (control_center): fixed de
   -- spacing ZERO e tuck NEGATIVO no flanco do filho seguinte — jamais spacing
   -- negativo no fixed com invólucro por fóra, que EMUDECIA a pintura do
   -- primeiro filho (bisecção no Xephyr: place/align sobre fixed{-tip} = relógio
   -- mudo; o mesmo fixed cru pinta). A centragem vertical é margin top de
   -- (BAR_H-TAB_H)/2 por filho — margin é o invólucro fiel da casa. — Braga Us.
+  -- A BANDEJA occulta-se INTEIRA (invólucro e tudo) quando nenhum programma alli
+  -- deposita íco: um invólucro invisível mede zero e leva comsigo o seu tuck, ao
+  -- passo que um seg vazio deixaria uma casca de quarenta pixels de nada.
   local V_OFF = math.floor((BAR_H - TAB_H) / 2)
+  local tray_wrap = wibox.widget {
+    tray_seg, top = V_OFF, bottom = V_OFF, widget = wibox.container.margin,
+  }
+  local function upd_tray() tray_wrap.visible = (awesome.systray() or 0) > 0 end
+  upd_tray()
+  awesome.connect_signal("systray::update", upd_tray)
+
   local right = wibox.widget {
-    { clock_seg, top = V_OFF, bottom = V_OFF, widget = wibox.container.margin },
+    tray_wrap,
+    { cal_seg,   top = V_OFF, bottom = V_OFF, left = -dpi(TIP), widget = wibox.container.margin },
+    { kb_seg,    top = V_OFF, bottom = V_OFF, left = -dpi(TIP), widget = wibox.container.margin },
+    { clock_seg, top = V_OFF, bottom = V_OFF, left = -dpi(TIP), widget = wibox.container.margin },
     { power_seg, top = V_OFF, bottom = V_OFF, left = -dpi(TIP), widget = wibox.container.margin },
     spacing = 0,
     layout  = wibox.layout.fixed.horizontal,
@@ -298,6 +359,7 @@ return function(s, opts)
 
   function api:start()
     clock_tb.text = os.date("%H:%M:%S") -- acerta ANTES de mostrar (sem "--:--:--" á vista)
+    refresh_cal()                       -- e o mesmo para a fôlha do calendário
     if not clock_timer.started then clock_timer:start() end
     bar.visible = true
   end
