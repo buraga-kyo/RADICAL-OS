@@ -276,6 +276,7 @@ return function(s, opts)
   local last_gpu = 0
   local tick, active, geracao = 0, false, 0
   local last_sample_us = nil
+  local sonda_simples_em_voo, sonda_pesada_em_voo, sonda_rede_em_voo
 
   local function parse_cpu(out)
     out = out or ""
@@ -392,6 +393,8 @@ return function(s, opts)
   end
 
   local function update_net_extra(geracao_da_sonda)
+    if sonda_rede_em_voo then return end
+    sonda_rede_em_voo = geracao_da_sonda
     local script = [[
       GW=$(ip route 2>/dev/null | awk '/^default/{print $3; exit}')
       P=
@@ -402,6 +405,7 @@ return function(s, opts)
       echo "CONN:$(ss -tn 2>/dev/null | grep -c ESTAB)"
     ]]
     awful.spawn.easy_async_with_shell(script, function(out)
+      if sonda_rede_em_voo == geracao_da_sonda then sonda_rede_em_voo = nil end
       if not active or geracao_da_sonda ~= geracao then return end
       out = out or ""
       local ping = tonumber(out:match("PING:([%d%.]+)"))
@@ -430,21 +434,23 @@ echo "CORES:$(nproc 2>/dev/null)"
     -- Cada leva recebe o sello da entrada corrente; respostas d'uma estadia
     -- anterior morrem ainda que cheguem depois da reentrada na tag.
     local geracao_da_sonda = geracao
-    awful.spawn.easy_async_with_shell(SAMPLE_1S, function(out)
-      if not active or geracao_da_sonda ~= geracao then return end
-      -- a âncora da FASE: o pouso REAL da amostra (não o disparo do timer),
-      -- de sorte que o jitter do fork não degraua a rolagem.
-      last_sample_us = GLib.get_monotonic_time()
-      out = out or ""
-      parse_cpu(out:match("@@CPU%s*(.-)@@MEM") or "")
-      parse_mem(out:match("@@MEM%s*(.-)@@NET") or "")
-      parse_net(out:match("@@NET%s*(.*)$") or "")
-      -- a GPU re-emitte a última leitura A CADA pouso: a série rola uniforme
-      -- ainda que o nvidia-smi só corra de HEAVY em HEAVY.
-      mod_gpu.push(1, last_gpu)
-    end)
-    if tick % HEAVY == 1 then
+    if not sonda_simples_em_voo then
+      sonda_simples_em_voo = geracao_da_sonda
+      awful.spawn.easy_async_with_shell(SAMPLE_1S, function(out)
+        if sonda_simples_em_voo == geracao_da_sonda then sonda_simples_em_voo = nil end
+        if not active or geracao_da_sonda ~= geracao then return end
+        last_sample_us = GLib.get_monotonic_time()
+        out = out or ""
+        parse_cpu(out:match("@@CPU%s*(.-)@@MEM") or "")
+        parse_mem(out:match("@@MEM%s*(.-)@@NET") or "")
+        parse_net(out:match("@@NET%s*(.*)$") or "")
+        mod_gpu.push(1, last_gpu)
+      end)
+    end
+    if tick % HEAVY == 1 and not sonda_pesada_em_voo then
+      sonda_pesada_em_voo = geracao_da_sonda
       awful.spawn.easy_async_with_shell(SAMPLE_HEAVY, function(out)
+        if sonda_pesada_em_voo == geracao_da_sonda then sonda_pesada_em_voo = nil end
         if not active or geracao_da_sonda ~= geracao then return end
         out = out or ""
         parse_gpu(out:match("@@GPU%s*(.-)@@CPUX") or "")
