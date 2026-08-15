@@ -1073,9 +1073,7 @@ return function(s)
 
   -- A geometria do trilho: o foco assenta a 42% da altura; a carta seguinte
   -- espreita do rodapé; a passada recolhe-se ao alto, menor e mais tênue.
-  local FOCUS_Y      = H * 0.42
-  local SPREAD_BELOW = H * 0.46
-  local SPREAD_ABOVE = H * 0.17
+  local FOCUS_Y, SPREAD_BELOW, SPREAD_ABOVE = H * 0.42, H * 0.46, H * 0.17
 
   -- Funcção do trilho (Braga Us). DOMÍNIO: t = i − pos (a distância da carta i
   -- ao foco, em cartas). CONTRA-DOMÍNIO: (y do CENTRO, escala, opacidade).
@@ -1194,13 +1192,14 @@ return function(s)
   local wordmark = txt { role = "title", text = "GLOBAL AGENDA", color = p.a(p.glow_soft, 0.92) }
   wordmark.font = ft.display_family .. " 22"
   local wordsub = txt { role = "micro", text = "SEGUNDO CÉREBRO // NOTION SYNC " .. DATA.synced_at, color = p.text_muted }
-  deck_layout:add_at(wibox.widget {
+  local wordmark_block = wibox.widget {
     wordmark, wordsub, spacing = dpi(2), layout = wibox.layout.fixed.vertical,
-  }, { x = dpi(28), y = dpi(18) })
+  }
+  deck_layout:add_at(wordmark_block, { x = dpi(28), y = dpi(18) })
 
   local hint = txt { role = "micro", text = "SCROLL ▼ NAVEGA O BARALHO · MEIO = INÍCIO", color = p.a(p.text_muted, 0.8), align = "center" }
-  deck_layout:add_at(wibox.widget { hint, forced_width = dpi(360), layout = wibox.layout.fixed.horizontal },
-    { x = W / 2 - dpi(180), y = H - dpi(46) })
+  local hint_block = wibox.widget { hint, forced_width = dpi(360), layout = wibox.layout.fixed.horizontal }
+  deck_layout:add_at(hint_block, { x = W / 2 - dpi(180), y = H - dpi(46) })
 
   -- ── O VÉU: wibox de écran inteiro, typo "desktop" (JAZ SOB os clientes e o
   --    picom não lhe applica desfoque — é janela opaca, sem forma recortada). ──
@@ -1228,6 +1227,27 @@ return function(s)
     awful.button({}, 5, function() deck_set_target(target + 1) end),
     awful.button({}, 2, function() deck_set_target(1) end)
   ))
+
+  -- Recompõe o domínio geométrico após alteração do écran. PRE-CONDIÇÃO: o
+  -- véu e as peças fixas já pertencem ao leiaute manual. EFFEITOS: actualiza a
+  -- janela, as grandezas do trilho e as posições; não altera estado do jogo.
+  -- FALHA: geometria sem grandeza positiva é ignorada, conservando a última
+  -- configuração sã. A recomposição inteira evita coordenadas de outro modo.
+  local function recompor_geometria()
+    local nova = s.geometry
+    if not nova or nova.width <= 0 or nova.height <= 0 then return end
+    geo, W, H = nova, nova.width, nova.height
+    FOCUS_Y, SPREAD_BELOW, SPREAD_ABOVE = H * 0.42, H * 0.46, H * 0.17
+    overlay.x, overlay.y = geo.x, geo.y
+    overlay.width, overlay.height = W, H
+    veil_memo = nil
+    deck_layout:move_widget(dots_widget, { x = W - dpi(34), y = H / 2 - (N * dpi(26)) / 2 })
+    deck_layout:move_widget(wordmark_block, { x = dpi(28), y = dpi(18) })
+    deck_layout:move_widget(hint_block, { x = W / 2 - dpi(180), y = H - dpi(46) })
+    apply_positions()
+    bg_widget:emit_signal("widget::redraw_needed")
+  end
+  s:connect_signal("property::geometry", recompor_geometria)
 
   -- ════════════════════════════════════════════════════════════════════════
   --   CAPÍTULO 5 — DOS RELÓGIOS (o do mostrador e o do despertador)
