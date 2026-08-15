@@ -20,6 +20,33 @@ local dpi    = require("beautiful").xresources.apply_dpi
 local p      = require("src.theme.palette")
 local mt     = require("src.theme.metrics")
 local shapes = require("src.tools.shapes")
+local base   = require("wibox.widget.base")
+
+-- ── O CENTRADOR VERTICAL PRÓPRIO (LEMMA DA JANELA DA MORTE — Braga Us) ──────
+-- O align.vertical de expand="none" PERDE o widget do meio quando o fit d'este
+-- cai no vão (h-2, h) exclusivo: upstream align.lua:147 faz
+-- size_remains = floor((h - size_second)/2) e o guard `size_remains > 0` da
+-- colocação final descarta o meio por inteiro — o segmento mede a largura
+-- certa e não estampa glypho algum. O vão depende das alturas FRACIONÁRIAS do
+-- dpi, d'onde a praga parece não-determinística (fonte 16 escapa, fonte 20 cai;
+-- provado por bisecção e find_widgets no Xephyr). Este contentor centra por
+-- arithmética própria, sem vão: fit = fit do filho; layout = filho a
+-- y = floor((h-ch)/2), altura min(ch, h). Q.E.D.
+local function vcenter(child)
+  local w = base.make_widget(nil, nil, { enable_properties = true })
+  w._child = base.make_widget_from_value(child) -- admitte widget OU taboa declarativa
+  function w:fit(ctx, aw, ah)
+    local cw, ch = base.fit_widget(self, ctx, self._child, aw, ah)
+    return cw, ch
+  end
+  function w:layout(ctx, aw, ah)
+    local _, ch = base.fit_widget(self, ctx, self._child, aw, ah)
+    return { base.place_widget_at(self._child, 0, math.floor((ah - ch) / 2), aw, math.min(ch, ah)) }
+  end
+  function w:get_children() return { self._child } end
+  function w:set_children(c) self._child = c[1] end
+  return w
+end
 
 -- Gradiente vertical (180º) na altura `h` — auxiliar de Braga Us.
 local function vgrad(h, stops)
@@ -81,9 +108,10 @@ local function chevron_seg(args)
   end
 
   local content_wrap = wibox.widget {
-    -- Centragem vertical por align.vertical + expand="none" — e NÃO por container.place,
-    -- cujo valign se mostra infiel nestes aninhamentos (vide a memória do repositório).
-    { nil, args.content, nil, expand = "none", layout = wibox.layout.align.vertical },
+    -- Centragem vertical pelo CENTRADOR PRÓPRIO (vide o LEMMA DA JANELA DA
+    -- MORTE, supra) — nem align expand="none" (perde o meio no vão (h-2,h)),
+    -- nem container.place (infiel, vide a memória do repositório).
+    vcenter(args.content),
     left = pad_l, right = pad_r, widget = wibox.container.margin,
   }
 
@@ -133,7 +161,10 @@ local function chevron_seg(args)
   return outer
 end
 
-return chevron_seg
+-- Exporta-se como taboa invocável: chevron_seg{...} segue valendo, e o
+-- centrador vertical (immune á janela da morte) fica ao dispor dos organismos
+-- (chevron_seg.vcenter). — Braga Us.
+return setmetatable({ vcenter = vcenter }, { __call = function(_, args) return chevron_seg(args) end })
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
