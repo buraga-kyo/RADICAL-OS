@@ -51,7 +51,7 @@ local mt    = require("src.theme.metrics")
 -- Operadores cairo para a mescla additiva "screen" (MonGraph). lgi é o mesmo
 -- substrato de renderização de baixo nível sobre o qual assentam gears/wibox;
 -- guardado, de sorte que a mescla se torne funcção nulla, com graça, se ausente.
-local OP_SCREEN, OP_OVER, CAIRO_MATRIX
+local OP_SCREEN, OP_OVER, CAIRO_MATRIX, GLIB, CAIRO
 do
   local ok, lgi = pcall(require, "lgi")
   if ok and lgi and lgi.cairo then
@@ -60,8 +60,15 @@ do
       OP_OVER   = lgi.cairo.Operator.OVER
     end
     CAIRO_MATRIX = lgi.cairo.Matrix   -- serve á ancoragem exacta do degradê (vide gradient_for)
+    GLIB  = lgi.GLib                  -- relógio monotónico do alisamento do pico (modo scroll)
+    CAIRO = lgi.cairo                 -- superfícies do cache-blit do modo scroll (vide w:draw)
   end
 end
+
+-- Matriz ÚNICA do módulo, reiniciada in loco a cada uso (m:init) — set_matrix COPIA
+-- o valor para dentro do pattern, donde a partilha é legítima e mata a allocação de
+-- um GObject lgi por série por desenho que aqui se lavrava. — Braga Us.
+local M_SHARED = CAIRO_MATRIX and CAIRO_MATRIX()
 
 -- Geometria/alpha intrínsecos do grapho (NÃO tokens do design-system — vide o cabeçalho). --
 local PAD    = 4    -- reintrância do plot quando `well` (o pad do LineGraph do kit); dpi() no ponto de uso
@@ -169,9 +176,8 @@ local function gradient_for(color, top_y, bot_y)
     })
   end
   local pat = gradient_unit(color)
-  local m = CAIRO_MATRIX()
-  m:init(1, 0, 0, 1 / h, 0, -top_y / h)
-  pat:set_matrix(m)
+  M_SHARED:init(1, 0, 0, 1 / h, 0, -top_y / h)
+  pat:set_matrix(M_SHARED)
   return pat
 end
 
@@ -195,6 +201,19 @@ local function line_graph(args)
   -- Alisamento: por defeito RECTO (segmentos "L", como o kit LineGraph/MonGraph);
   -- smooth=true reactiva o antigo alisamento de Bézier pelo ponto-médio (aditivo).
   local smooth        = args.smooth and true or false
+  -- ── MODO SCROLL (game mode) — a rolagem contínua "como água" ─────────────
+  -- scroll=true muda a cinemática: o dono semeia SAMPLES+1 pontos (o +1 é a
+  -- amostra ENTRANTE, fóra da borda direita) e rege a fase por :set_phase(f),
+  -- f em [0,1] = fracção decorrida do intervalo de amostragem. Cada ponto k
+  -- assenta em x + (k-1-f)*step com step = pw/(count-2): a f=0 o penúltimo
+  -- ponto toca a borda direita e o último jaz fóra (clipado); a f->1 o
+  -- primeiro sae pela esquerda e o último alcança a borda. PROVA DA COSTURA:
+  -- a f=1 o ponto k está em x+(k-2)*step; pousada a amostra nova elle vira o
+  -- lógico k-1 e f volta a 0 — x+((k-1)-1)*step: o MESMO pixel. Nenhum degrau,
+  -- ainda que o sampler chegue com jitter (a fase ancora no pouso). Q.E.D.
+  -- Tudo do scroll (clip, grelha rolante, pico alisado) é GATED por esta flag:
+  -- o caminho legado permanece bit-idêntico. — Braga Us.
+  local scroll        = args.scroll and true or false
 
   -- dimensionamento do fit: largura do chamador ou disponível; altura = explícita
   -- / graph_h / (fill -> disponível)
@@ -203,16 +222,45 @@ local function line_graph(args)
   if fh == nil and not fill then fh = dpi(mt.graph_h) end
 
   -- Séries: {{ color, data = {..} }, ...}. data facultativa (o dono semeia/empurra).
+  -- ANEL DE AMOSTRAS: cada série guarda { data, head, n } — head aponta ao MAIS
+  -- VELHO; o lógico k (1=velho .. n=novo) mora em data[head+k-1] com wrap. O push
+  -- SOBRESCREVE o mais velho in loco: O(1), em logar do antigo table.remove(d,1)
+  -- que memmove-ava o vector inteiro a cada amostra. A ordem física é irrelevante
+  -- ao pico (máximo é comutativo); só o desenho percorre em ordem lógica.
+  -- A tinta decompõe-se UMA vez aqui (s.r/s.g/s.b): p.rgb engendra 4 cadeias por
+  -- chamada e corria por série POR DESENHO. — Braga Us.
   local series = {}
   for i, sdef in ipairs(args.series or {}) do
     local d = {}
     if type(sdef.data) == "table" then
       for k = 1, #sdef.data do d[k] = tonumber(sdef.data[k]) or 0 end
     end
-    series[i] = { color = sdef.color or p.v500, data = d }
+    local color = sdef.color or p.v500
+    local sr, sg, sb = p.rgb(color)
+    series[i] = { color = color, data = d, head = 1, n = #d, r = sr, g = sg, b = sb }
   end
 
+  -- Odómetro de pushes da série 1: a grelha vertical rolante mede por elle a
+  -- distância TOTAL percorrida (offset por fase sózinha ressaltaria a cada pouso).
+  local push_count = 0
+
+  -- ── CACHE-BLIT do modo scroll (LEMMA DA TELA GRAVADA — Braga Us) ─────────
+  -- MEDIU-SE (harness headless, i5-10400F): redesenhar as passagens a cada
+  -- quadro custa ~3,3 ms por série (e 16,5 ms com blend "screen", que o pixman
+  -- compõe sem fast-path) — quatro graphos a 60 qps saturariam o fio único do
+  -- WM. REMÉDIO: grava-se o traçado UMA vez por amostra (e por mudança de
+  -- pico >1%) numa superfície recatada, e cada quadro apenas BLITA a gravura
+  -- deslocada de -f*step pela matriz do pattern (filtro bilinear: o passo
+  -- sub-pixel sae líquido). O blend "screen" fica de graça: paga-se no
+  -- gravar (1x/s), não no blitar (60x/s). A superfície leva margem de
+  -- HALO_W+1 por flanco e a largura estendida de +step (o ponto entrante).
+  -- `stamp` invalida no pouso (push/set_data); o pico alisado invalida ao
+  -- mover-se mais de 1%. Sem lgi, recahe-se no redesenho directo por fase.
+  local cache = { surf = nil, pat = nil, w = 0, h = 0, stamp = -1, peak = 0 }
+  local stamp = 0
+
   local w = wibox.widget.base.make_widget()
+  w._phase = 0
 
   -- Método w:fit — de Braga Us. DOMÍNIO: (_, avail_w, avail_h). CONTRA-DOMÍNIO:
   --   (rw, rh) — a largura pedida (fw ou disponível) e a altura (disponível se
@@ -223,84 +271,40 @@ local function line_graph(args)
     return rw, rh
   end
 
-  -- Método w:draw — o pincel geométrico de Braga Us. DOMÍNIO: (_, cr, width,
-  --   height). EFEITO: traça, sobre o contexto cairo, o poço (opcional), a grelha
-  --   (opcional) e cada série em três passagens (área -> halo -> traço), com a
-  --   polilinha recta do kit (ou de Bézier, sob smooth=true). Nada retorna.
-  function w:draw(_, cr, width, height)
-    local pad = dpi(PAD)
-    local x, y, pw, ph
-    if well then
-      x, y = pad, pad
-      pw = math.max(1, width - pad * 2)
-      ph = math.max(1, height - pad * 2)
-      -- poço reintrante: SÓ bg p.inset, raio 4, SEM borda de accent (kit LineGraph)
-      gears.shape.rounded_rect(cr, width, height, dpi(WELL_R))
-      cr:set_source_rgba(INSET_R, INSET_G, INSET_B, p.alpha.well)
-      cr:fill()
-    else
-      x  = 0
-      pw = math.max(1, width)
-      y  = dpi(2)
-      ph = math.max(1, height - dpi(4))
-    end
-
-    -- grelha (kit LineGraph): 3 horizontaes em 25/50/75% sobre p.grid (alpha
-    -- 0.22/0.12/0.22) + 3 verticaes nas mesmas fracções sobre p.v400 @0.06.
-    if grid then
-      cr:set_line_width(dpi(1))
-      -- horizontaes: alpha alterna forte/tênue/forte (índice 0/1/2 => 0.22/0.12/0.22)
-      for i = 1, 3 do
-        local gy = y + ph * GRID_FRACS[i]
-        cr:set_source_rgba(GRID_R, GRID_G, GRID_B, ((i - 1) % 2 == 0) and GRID_A_STRONG or GRID_A_FAINT)
-        cr:move_to(x, gy); cr:line_to(x + pw, gy); cr:stroke()
-      end
-      -- verticaes: mesma alpha ténue (0.06) para as três, sobre p.v400
-      cr:set_source_rgba(V400_R, V400_G, V400_B, VGRID_A)
-      for i = 1, 3 do
-        local gx = x + pw * GRID_FRACS[i]
-        cr:move_to(gx, y); cr:line_to(gx, y + ph); cr:stroke()
-      end
-    end
-
-    -- PICO PARTILHADO (só escala dynâmica, fixed100=false): TODAS as séries medem-se pela
-    -- MESMA régua vertical. Sem isto, o par download/upload do NET escalaria cada qual ao
-    -- próprio máximo, e o upload (tipicamente << download) encheria a própria altura,
-    -- mentindo a magnitude. Com fixed100=true o pico é 100 (percentagens), e isto dispensa-se.
-    -- Para uma série única (v.g. net_graph_panel), o pico partilhado iguala o da série — nada muda.
-    local shared_peak
-    if not fixed100 then
-      shared_peak = floor
-      for k = 1, #series do
-        for _, v in ipairs(series[k].data) do
-          local n = tonumber(v) or 0
-          if n > shared_peak then shared_peak = n end
-        end
-      end
-      if shared_peak <= 0 then shared_peak = 1 end
-    end
-
-    -- séries (na ordem da frente para trás, tal como passadas) -----------------------------
+  -- Funcção paint_series — o miolo das TRÊS PASSAGENS (área -> halo -> traço),
+  -- extrahido do draw para servir a TRÊS senhores: o caminho legado (phase=0,
+  -- geometria count-1), a gravura do cache (phase=0, geometria count-2, sobre a
+  -- superfície recatada) e o recurso directo sem lgi (phase=f). DOMÍNIO:
+  -- (cr, ox, oy, pw, ph, phase, dyn_peak). A arithmética é a MESMA de outr'ora:
+  -- ponto k em ox+(k-1-phase)*step — com phase=0 e legado, ox+(k-1)*step,
+  -- bit-idêntico ao manuscripto anterior (provado por differença de pixels).
+  local function paint_series(cr, ox, oy, pw, ph, phase, dyn_peak)
+    local min_count = scroll and 3 or 2
     for si = 1, #series do
       local s     = series[si]
       local vals  = s.data
-      local count = #vals
-      if count >= 2 then
-        local sr, sg, sb = p.rgb(s.color)
+      local count = s.n
+      if count >= min_count then
+        local sr, sg, sb = s.r, s.g, s.b
 
-        -- escala: 100 (percentagens) sob fixed100; senão o pico PARTILHADO acima computado.
-        local peak = fixed100 and 100 or shared_peak
+        -- escala: 100 (percentagens) sob fixed100; senão o pico PARTILHADO do chamador.
+        local peak = fixed100 and 100 or dyn_peak
         if peak <= 0 then peak = 1 end
 
         -- Os pontos assentam nos vectores planos PX/PY do módulo (vide o LEMMA DO
         -- LIXO no cabeçalho): sobrescriptos in loco, zero taboas por passagem.
-        local step = pw / math.max(count - 1, 1)
+        -- Percorre-se o anel em ordem LÓGICA (head = mais velho); no modo scroll o
+        -- denominador é count-2 (o último ponto vive fóra da borda) e a fase
+        -- desloca tudo à esquerda — vide a PROVA DA COSTURA no cabeçalho da flag.
+        local head = s.head
+        local step = pw / math.max(count - (scroll and 2 or 1), 1)
         for i = 1, count do
-          local n = tonumber(vals[i]) or 0
-          local frac = n / peak
+          local idx = head + i - 1
+          if idx > count then idx = idx - count end
+          local frac = vals[idx] / peak
           if frac < 0 then frac = 0 elseif frac > 1 then frac = 1 end
-          PX[i] = x + (i - 1) * step
-          PY[i] = y + ph - (ph * frac)
+          PX[i] = ox + (i - 1 - phase) * step
+          PY[i] = oy + ph - (ph * frac)
         end
 
         if blend == "screen" and OP_SCREEN then cr:set_operator(OP_SCREEN) end
@@ -310,10 +314,10 @@ local function line_graph(args)
         -- monitorbar.jsx area): baseline-esq -> 1º ponto -> polilinha -> baseline-dir ->
         -- close_path (volta pela baseline). É a área SOB a curva, não a cunha diagonal.
         cr:new_path()
-        cr:move_to(PX[1], y + ph)              -- canto inferior-esquerdo (na baseline)
+        cr:move_to(PX[1], oy + ph)             -- canto inferior-esquerdo (na baseline)
         cr:line_to(PX[1], PY[1])               -- sobe ao 1º ponto de dado
         trace_segments(cr, count, smooth)      -- CONTINUA o mesmo sub-path (sem move_to)
-        cr:line_to(PX[count], y + ph)          -- desce ao canto inferior-direito (na baseline)
+        cr:line_to(PX[count], oy + ph)         -- desce ao canto inferior-direito (na baseline)
         cr:close_path()                        -- fecha PELA baseline, e não por diagonal
         if gradient_fill then
           -- O degradê ancora-se á LINHA (o ponto mais alto da série = menor y), e não ao
@@ -325,7 +329,7 @@ local function line_graph(args)
           -- (o pattern vem memoizado POR CÔR e ancorado por matriz — vide gradient_for)
           local top_y = PY[1]
           for i = 2, count do if PY[i] < top_y then top_y = PY[i] end end
-          cr:set_source(gradient_for(s.color, top_y, y + ph))
+          cr:set_source(gradient_for(s.color, top_y, oy + ph))
           cr:fill()
         else
           cr:set_source_rgba(sr, sg, sb, p.alpha.graph_area)
@@ -351,22 +355,194 @@ local function line_graph(args)
     end
   end
 
+  -- Método w:draw — o pincel geométrico de Braga Us. DOMÍNIO: (_, cr, width,
+  --   height). EFEITO: traça, sobre o contexto cairo, o poço (opcional), a grelha
+  --   (opcional) e cada série em três passagens (área -> halo -> traço), com a
+  --   polilinha recta do kit (ou de Bézier, sob smooth=true). No modo scroll,
+  --   blita a gravura do cache deslocada pela fase (vide o LEMMA DA TELA
+  --   GRAVADA, supra). Nada retorna.
+  function w:draw(_, cr, width, height)
+    local pad = dpi(PAD)
+    local x, y, pw, ph
+    if well then
+      x, y = pad, pad
+      pw = math.max(1, width - pad * 2)
+      ph = math.max(1, height - pad * 2)
+      -- poço reintrante: SÓ bg p.inset, raio 4, SEM borda de accent (kit LineGraph)
+      gears.shape.rounded_rect(cr, width, height, dpi(WELL_R))
+      cr:set_source_rgba(INSET_R, INSET_G, INSET_B, p.alpha.well)
+      cr:fill()
+    else
+      x  = 0
+      pw = math.max(1, width)
+      y  = dpi(2)
+      ph = math.max(1, height - dpi(4))
+    end
+
+    local f = scroll and self._phase or 0
+    local use_cache = scroll and CAIRO ~= nil
+    local cap = series[1] and series[1].n or 0
+
+    -- grelha (kit LineGraph): 3 horizontaes em 25/50/75% sobre p.grid (alpha
+    -- 0.22/0.12/0.22) + 3 verticaes nas mesmas fracções sobre p.v400 @0.06.
+    if grid then
+      cr:set_line_width(dpi(1))
+      -- horizontaes: alpha alterna forte/tênue/forte (índice 0/1/2 => 0.22/0.12/0.22);
+      -- PINADAS sempre — a régua vertical (y) não rola com os dados.
+      for i = 1, 3 do
+        local gy = y + ph * GRID_FRACS[i]
+        cr:set_source_rgba(GRID_R, GRID_G, GRID_B, ((i - 1) % 2 == 0) and GRID_A_STRONG or GRID_A_FAINT)
+        cr:move_to(x, gy); cr:line_to(x + pw, gy); cr:stroke()
+      end
+      -- verticaes: mesma alpha ténue (0.06), sobre p.v400. No modo scroll ellas
+      -- VIAJAM com os dados: sob cache, gravam-se NA gravura (o blit as desloca
+      -- junto — vide infra); sem cache (recurso directo), traçam-se aqui pelo
+      -- odómetro + fase; no legado, pinadas nas fracções, como sempre.
+      if not use_cache then
+        cr:set_source_rgba(V400_R, V400_G, V400_B, VGRID_A)
+        if scroll and cap >= 3 then
+          local gstep  = pw / (cap - 2)
+          local offset = ((push_count + f) * gstep) % pw
+          for i = 1, 3 do
+            local gx = x + ((pw * GRID_FRACS[i] - offset) % pw)
+            cr:move_to(gx, y); cr:line_to(gx, y + ph); cr:stroke()
+          end
+        else
+          for i = 1, 3 do
+            local gx = x + pw * GRID_FRACS[i]
+            cr:move_to(gx, y); cr:line_to(gx, y + ph); cr:stroke()
+          end
+        end
+      end
+    end
+
+    -- PICO PARTILHADO (só escala dynâmica, fixed100=false): TODAS as séries medem-se pela
+    -- MESMA régua vertical. Sem isto, o par download/upload do NET escalaria cada qual ao
+    -- próprio máximo, e o upload (tipicamente << download) encheria a própria altura,
+    -- mentindo a magnitude. Com fixed100=true o pico é 100 (percentagens), e isto dispensa-se.
+    -- Para uma série única (v.g. net_graph_panel), o pico partilhado iguala o da série — nada muda.
+    local shared_peak
+    if not fixed100 then
+      shared_peak = floor
+      -- percorre-se o anel em ordem PHYSICA (o máximo é commutativo); os valores
+      -- já foram coagidos a número no pouso — nada de tonumber por desenho.
+      for k = 1, #series do
+        local sk = series[k]
+        local dk = sk.data
+        for j = 1, sk.n do
+          local n = dk[j]
+          if n > shared_peak then shared_peak = n end
+        end
+      end
+      if shared_peak <= 0 then shared_peak = 1 end
+      -- ── PICO ALISADO (só scroll): a régua salta PARA CIMA no instante (jamais
+      -- se clipa a linha) e DESCE por approximação exponencial (idioma da casa,
+      -- 1-exp(-k*dt)), senão a sahida do máximo da janela fazia toda série
+      -- ressaltar verticalmente num só quadro. dt pelo relógio monotónico.
+      if scroll and GLIB then
+        local now = GLIB.get_monotonic_time()
+        local dt  = math.min(0.5, (now - (self._peak_t or now)) / 1e6)
+        self._peak_t = now
+        local sm = self._peak_s
+        if not sm or shared_peak > sm then
+          self._peak_s = shared_peak
+        else
+          self._peak_s = sm + (shared_peak - sm) * (1 - math.exp(-1.2 * dt))
+        end
+        shared_peak = self._peak_s
+      end
+    end
+
+    -- CLIP DO PLOT (só scroll): a f>0 o primeiro ponto jaz fóra da borda esquerda
+    -- e o último fóra da direita; sem clip, elles (e o halo de 5px) sangrariam
+    -- sobre os vizinhos. Folga vertical de HALO_W para conservar a suavidade do
+    -- halo a 0% e a 100%. O caminho legado não clipa — bit-idêntico. — Braga Us.
+    if scroll then
+      cr:save()
+      cr:rectangle(x, y - dpi(HALO_W), pw, ph + 2 * dpi(HALO_W))
+      cr:clip()
+    end
+
+    if use_cache then
+      -- ── TELA GRAVADA: (re)grava-se só ao pouso de amostra, á mudança de pico
+      -- (>1%) ou de tamanho; cada quadro é UM blit deslocado. ──
+      local mg    = dpi(HALO_W) + 1                       -- margem da gravura (halo + AA)
+      local gstep = (cap >= 3) and pw / (cap - 2) or 0
+      local cw    = math.ceil(pw + gstep + 2 * mg)
+      local chh   = math.ceil(ph + 2 * mg)
+      local dyn_peak = shared_peak or 0
+      local resize   = (cache.w ~= cw or cache.h ~= chh or not cache.surf)
+      local peak_mov = (not fixed100) and cache.peak > 0
+                       and math.abs(dyn_peak - cache.peak) > cache.peak * 0.01
+      if resize or cache.stamp ~= stamp or peak_mov then
+        if resize then
+          cache.surf = CAIRO.ImageSurface(CAIRO.Format.ARGB32, cw, chh)
+          cache.pat  = CAIRO.Pattern.create_for_surface(cache.surf)
+          cache.w, cache.h = cw, chh
+        end
+        local cr2 = CAIRO.Context(cache.surf)
+        if not resize then
+          cr2:set_operator(CAIRO.Operator.CLEAR); cr2:paint()
+          cr2:set_operator(CAIRO.Operator.OVER)
+        end
+        -- grelha vertical rolante GRAVADA a fase 0 (o blit lhe empresta a fase).
+        -- Cada linha ganha uma CÓPIA a +pw: é ella que entra pela faixa direita
+        -- estendida quando a original desliza para fóra — sem isso a linha que
+        -- embrulha a meio do intervalo só renasceria no pouso seguinte.
+        if grid and cap >= 3 then
+          cr2:set_line_width(dpi(1))
+          cr2:set_source_rgba(V400_R, V400_G, V400_B, VGRID_A)
+          local offset0 = (push_count * gstep) % pw
+          for i = 1, 3 do
+            local gx = mg + ((pw * GRID_FRACS[i] - offset0) % pw)
+            cr2:move_to(gx, mg); cr2:line_to(gx, mg + ph); cr2:stroke()
+            cr2:move_to(gx + pw, mg); cr2:line_to(gx + pw, mg + ph); cr2:stroke()
+          end
+        end
+        paint_series(cr2, mg, mg, pw, ph, 0, dyn_peak)
+        cache.stamp, cache.peak = stamp, dyn_peak
+      end
+      -- o blit: a matriz do pattern leva o espaço do utente ao da gravura —
+      -- pattern(0,0) pousa em (x - mg - f*gstep, y - mg). Filtro bilinear
+      -- (defeito GOOD) verte o passo sub-pixel em movimento líquido.
+      M_SHARED:init(1, 0, 0, 1, -(x - mg - f * gstep), -(y - mg))
+      cache.pat:set_matrix(M_SHARED)
+      cr:set_source(cache.pat)
+      cr:paint()
+    else
+      -- caminho directo: o legado (phase 0, como sempre foi) e o recurso do
+      -- scroll sem lgi (redesenho por fase — mais caro, porém correcto).
+      paint_series(cr, x, y, pw, ph, f, shared_peak or 0)
+    end
+
+    if scroll then cr:restore() end -- desfaz o clip do plot (e o line_width vazado)
+  end
+
   -- Método w:push — de Braga Us. DOMÍNIO: (i, v) — índice da série e o novo valor.
-  --   EFEITO: anexa em anel (depõe o mais antigo, anexa o mais recente) à série i;
+  --   EFEITO: sobrescreve EM ANEL o mais antigo (O(1), vide o cabeçalho das séries);
   --   o dono semeia a profundidade desejada; nil coage-se a 0 (concorde ao push
-  --   vivo). Emitte um redesenho.
+  --   vivo). No modo scroll, ZERA a fase (a amostra pousou — a janela recomeça a
+  --   deslizar do mesmo pixel, vide a PROVA DA COSTURA). Emitte um redesenho.
   function w:push(i, v)
     local s = series[i]
     if not s then return end
-    local d = s.data
-    table.remove(d, 1)
-    d[#d + 1] = tonumber(v) or 0
+    local num = tonumber(v) or 0
+    if s.n == 0 then
+      s.data[1] = num
+      s.head, s.n = 1, 1
+    else
+      s.data[s.head] = num          -- o slot do mais velho recebe o mais novo
+      s.head = (s.head % s.n) + 1   -- e o vizinho vira o novo mais velho
+    end
+    if i == 1 then push_count = push_count + 1 end
+    stamp = stamp + 1               -- invalida a gravura do cache-blit
+    if scroll then self._phase = 0 end
     self:emit_signal("widget::redraw_needed")
   end
 
   -- Método w:set_data — de Braga Us. DOMÍNIO: (i, vals) — índice da série e o novo
   --   histórico. EFEITO: substitue a história da série i (cada valor guardado por
-  --   tonumber). Emitte um redesenho.
+  --   tonumber; anel re-semeado com head=1). Emitte um redesenho.
   function w:set_data(i, vals)
     local s = series[i]
     if not s then return end
@@ -374,7 +550,21 @@ local function line_graph(args)
     if type(vals) == "table" then
       for k = 1, #vals do d[k] = tonumber(vals[k]) or 0 end
     end
-    s.data = d
+    s.data, s.head, s.n = d, 1, #d
+    stamp = stamp + 1               -- invalida a gravura do cache-blit
+    self:emit_signal("widget::redraw_needed")
+  end
+
+  -- Método w:set_phase — de Braga Us (SÓ modo scroll; no-op silencioso no legado).
+  --   DOMÍNIO: f em [0,1], fracção decorrida do intervalo de amostragem (o dono a
+  --   computa pelo relógio monotónico ancorado no POUSO da amostra). EFEITO: desloca
+  --   a janela e pede redesenho — os graphos irmãos no MESMO wibox coalescem num só
+  --   repaint. f idêntica é absorvida sem custo.
+  function w:set_phase(f2)
+    if not scroll then return end
+    if f2 < 0 then f2 = 0 elseif f2 > 1 then f2 = 1 end
+    if f2 == self._phase then return end
+    self._phase = f2
     self:emit_signal("widget::redraw_needed")
   end
 
