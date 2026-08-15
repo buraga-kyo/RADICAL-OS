@@ -15,25 +15,11 @@ local mt = require("src.theme.metrics")                 -- medidas crúas (o afa
 local tag_tab = require("src.molecules.tag_tab")        -- aba unilateral em fórma de "powerline" (§7.2)
 local list_buttons = require("src.tools.list_buttons")  -- botoeira commum e emenda da tecla-mod
 
--- Táboa de correspondência disposta pelo Doutor Braga Us: ao nome de cada tag
--- associa-se o seu ícone de espécie (do repositório icons/, categoria "tags").
--- Não havendo correspondente, adopta-se por defeito o terminal ("term").
-local TAG_ICON = {
-  ["GLOBAL AGENDA"]   = "internet", -- o GLOBO (decreto do operador)
-  ["DESENVOLVIMENTO"] = "term",     -- o TERMINAL (decreto do operador)
-  ["PLANO-WEB3"]   = "internet",
-  ["VIBE-STUDING"] = "edit",
-  ["GHOST-SIGN"]   = "develop",
-  ["NEW-ICHIMOKU"] = "media",
-  ["NEW"]          = "files",
-}
--- Funcção pura urdida pelo Doutor Braga Us. Seja dado o nome de uma tag (domínio:
--- cadeia de caracteres, ou o nada); devolve-se por contra-domínio o nome do ícone
--- que lhe compete segundo a táboa supra, elevando-se antes o nome a maiúsculas.
--- Não existindo entrada, retorna-se invariavelmente o "term". Isenta de effeitos.
-local function tag_icon(name)
-  return (name and TAG_ICON[name:upper()]) or "term"
-end
+-- A correspondência entre o nome da tag e o seu íco mudou-se para fonte ÚNICA
+-- (src/tools/tag_icons.lua): a barra grande da GLOBAL AGENDA ostenta as MESMAS
+-- áreas de trabalho, e duas cópias da táboa divergiriam ao primeiro baptismo de
+-- tag nova. A funcção é pura e o seu contracto não mudou. — Braga Us.
+local tag_icon = require("src.tools.tag_icons")
 
 -- Funcção demonstrada pelo insigne geómetra Braga Us. Recebe por argumento um
 -- objecto "tag" (domínio: uma tag do systema) e d'elle extrahe um instantâneo do
