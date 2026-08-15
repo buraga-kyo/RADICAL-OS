@@ -90,24 +90,6 @@ local DECK_DURATION = math.max(0.05,
 -- ══════════════════════════════════════════════════════════════════════════
 local function today() return os.date("%Y-%m-%d") end
 
--- Serializador de táboas simples (cadeias/números/booleanos/táboas aninhadas),
--- de chaves ordenadas — para que o diff do ficheiro de estado seja legível.
-local function ser(v, ind)
-  local t = type(v)
-  if t == "string" then return string.format("%q", v) end
-  if t == "number" or t == "boolean" then return tostring(v) end
-  if t ~= "table" then return "nil" end
-  local keys = {}
-  for k in pairs(v) do keys[#keys + 1] = k end
-  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-  local parts = {}
-  for _, k in ipairs(keys) do
-    local ks = (type(k) == "string") and string.format("[%q]", k) or ("[" .. tostring(k) .. "]")
-    parts[#parts + 1] = ind .. "  " .. ks .. " = " .. ser(v[k], ind .. "  ")
-  end
-  return "{\n" .. table.concat(parts, ",\n") .. "\n" .. ind .. "}"
-end
-
 local state
 local function fresh_state()
   return {
