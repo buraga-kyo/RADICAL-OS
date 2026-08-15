@@ -203,7 +203,12 @@ return function(s, opts)
     height     = TAB_H,
     tip        = TIP,
     point_left = true,
-    terminus   = true,
+    -- REMATE PLANO, como o da barra rasa (decreto do operador: «o widget de power no
+    -- mesmo estilo que o da DESENVOLVIMENTO»). Com o vértice convexo de outr'ora,
+    -- sómente o bico tocava a orla, e as duas diagonaes abriam ali dous triangulos de
+    -- fundo. Ora o flanco direito é recto em x = w e, sendo NULLA a guarnição direita
+    -- da barra (vide infra), coincide com a última columna de pixels do écran.
+    flat       = true,
     on_click   = function() awesome.emit_signal("module::powermenu:show") end,
   }
 
@@ -246,7 +251,11 @@ return function(s, opts)
         expand = "inside",
         layout = wibox.layout.align.horizontal,
       },
-      left = dpi(10), right = dpi(10),
+      -- GUARNIÇÃO ZERO, como na barra rasa: a peça que ABRE a fita (o guia de leiautes,
+      -- de aresta plana) assenta em x=0, e a que a FECHA (o poder, ora de remate plano)
+      -- toca a orla direita por toda a sua altura. Dez pixels de nada em cada flanco
+      -- faziam a fita parecer solta em vez de encastrada. — Braga Us.
+      left = 0, right = 0,
       widget = wibox.container.margin,
     },
     {
