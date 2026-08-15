@@ -1400,6 +1400,14 @@ return function(s)
       return anim_timer ~= nil and anim_timer.started
     end,
     quality_mode = function() return modo_de_qualidade end,
+    performance_snapshot = function()
+      local retrato = governador:retrato()
+      retrato.quadros_gif = #gif_surfaces
+      retrato.carga_feita = gif_done
+      retrato.carga_total = gif_total
+      retrato.animando = anim_timer ~= nil and anim_timer.started
+      return retrato
+    end,
   }
   function api:destroy()
     hide()
