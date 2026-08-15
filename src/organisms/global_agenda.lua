@@ -1103,10 +1103,18 @@ return function(s)
 
   local inicio_da_animacao, posicao_inicial, ultimo_quadro
   local deck_dt_atual = DECK_DT
+  local function descongelar_cartas()
+    for _, caixa in ipairs(boxes) do caixa:thaw() end
+  end
   local function animate()
     inicio_da_animacao = GLib.get_monotonic_time()
     ultimo_quadro = inicio_da_animacao
     posicao_inicial = pos
+    for indice, caixa in ipairs(boxes) do
+      if caixa.visible or indice == target then
+        caixa:freeze(measure_ctx, CW, height_of(indice))
+      end
+    end
     if anim_timer and anim_timer.started then return end
     anim_timer = anim_timer or gears.timer {
       timeout  = DECK_DT,
@@ -1127,6 +1135,7 @@ return function(s)
         if fraccao >= 1 then
           pos = target
           anim_timer:stop()
+          descongelar_cartas()
         else
           local curva = 1 - (1 - fraccao) ^ 3
           pos = posicao_inicial + (target - posicao_inicial) * curva
@@ -1255,6 +1264,7 @@ return function(s)
     gif_stop()
     if clock_timer.started then clock_timer:stop() end
     if anim_timer and anim_timer.started then anim_timer:stop() end
+    descongelar_cartas()
     pos = target -- assenta-se o baralho; ao voltar, já está no logar
   end
 
