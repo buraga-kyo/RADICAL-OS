@@ -63,6 +63,7 @@ local agenda_store = require("src.tools.agenda_store")
 local cache_manifest = require("src.tools.frame_cache_manifest")
 local frame_governor = require("src.tools.frame_governor")
 local agenda_rules = require("src.tools.agenda_rules")
+local agenda_alarm = require("src.tools.agenda_alarm")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -1259,16 +1260,11 @@ return function(s)
     autostart = true,
     callback  = function()
       if rollover_if_needed() and overlay.visible then refresh_all() end
-      local hm = os.date("%H:%M")
-      for _, q in ipairs(DATA.quests) do
-        if q.time == hm
-          and state.alarms_on[q.id] ~= false
-          and not state.alarm_fired[q.id]
-          and not state.quests_done[q.id] then
-          state.alarm_fired[q.id] = true
-          save_state()
-          toast("⏰ HORA DA MISSÃO — " .. q.time, q.name .. "  (+" .. q.xp .. " XP à espera)", true, ALARM_SOUND)
-        end
+      local disparos = agenda_alarm.verificar(DATA.quests, state, os.date("%H:%M"))
+      if #disparos > 0 then save_state() end
+      for _, missao in ipairs(disparos) do
+        toast("⏰ HORA DA MISSÃO — " .. missao.time,
+          missao.name .. "  (+" .. missao.xp .. " XP à espera)", true, ALARM_SOUND)
       end
     end,
   }
