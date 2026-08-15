@@ -60,6 +60,7 @@ local txt       = require("src.atoms.txt")
 local shapes    = require("src.tools.shapes")
 local scale_box = require("src.molecules.scale_box")
 local agenda_store = require("src.tools.agenda_store")
+local cache_manifest = require("src.tools.frame_cache_manifest")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -77,6 +78,7 @@ local GIF_PATH   = CONFIG_DIR .. "src/assets/global_agenda_bg.gif"
 local STATE_PATH = CONFIG_DIR .. "src/assets/global_agenda_state.lua"
 local _cache     = os.getenv("XDG_CACHE_HOME") or ((os.getenv("HOME") or "/tmp") .. "/.cache")
 local FRAMES_DIR = _cache .. "/awesome/agenda_bg_v1/"
+local GIF_SIGNATURE = cache_manifest.assinatura(GIF_PATH, GIF_STRIDE)
 
 -- O baralho não persegue a taxa physica do monitor: cada passo invalida o
 -- leiaute das cartas, donde 165 chamadas seriam trabalho sem ganho perceptível.
@@ -361,24 +363,17 @@ return function(s)
     geracao_da_carga = geracao_da_carga + 1
     local geracao_pedida = geracao_da_carga
     local dq = string.format("%q", FRAMES_DIR)
-    -- O MARCADOR .done: um convert INTERROMPIDO (queda de luz, kill) deixa
-    -- PNGs parciaes que a contagem nua aceitaria como cache válido — e o cyclo
-    -- tocaria truncado para sempre. Só ha cache havendo o marcador.
-    awful.spawn.easy_async_with_shell(
-      "[ -f " .. dq .. ".done ] && ls " .. dq .. "*.png 2>/dev/null | wc -l || echo 0",
-      function(stdout)
-      if geracao_pedida ~= geracao_da_carga then return end
-      local cached = tonumber(stdout:match("%d+")) or 0
-      local function collect(n)
-        local paths = {}
-        for i = 0, n - 1, GIF_STRIDE do
-          paths[#paths + 1] = string.format("%sframe_%04d.png", FRAMES_DIR, i)
-        end
-        load_surfaces_async(paths, geracao_pedida)
+    local cached = cache_manifest.validar(FRAMES_DIR, GIF_SIGNATURE) or 0
+    local function collect(n)
+      local paths = {}
+      for i = 0, n - 1, GIF_STRIDE do
+        paths[#paths + 1] = string.format("%sframe_%04d.png", FRAMES_DIR, i)
       end
-      if cached > 0 then
-        collect(cached)
-      else
+      load_surfaces_async(paths, geracao_pedida)
+    end
+    if cached > 0 then
+      collect(cached)
+    else
         gif_total, gif_done = 0, 0 -- indeterminado: o convert ainda lavra
         notify_progress("A EXTRAHIR OS QUADROS")
         -- o `&& touch .done` é DEPENDÊNCIA SEMÂNTICA (marca só o convert são),
@@ -404,8 +399,7 @@ return function(s)
             notify_progress("PRONTO")
           end
         end)
-      end
-    end)
+    end
   end
 
   -- A EVICTION (chamada pelo game_mode, cache_ttl segundos após a sahida da
