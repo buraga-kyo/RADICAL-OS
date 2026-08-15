@@ -35,7 +35,9 @@ local function chevron_seg(args)
   local point_left = args.point_left ~= false        -- por defeito aponta à ESQUERDA (fita da direita)
   local terminus   = args.terminus and true or false
   local do_hover   = args.hover ~= false
-  local tip        = dpi(mt.powerline_tip)
+  -- args.tip (px crus, dpi aqui): ponta por instância — a barra grande do game
+  -- mode veste segmentos altos com ponta proporcional sem tocar o token global.
+  local tip        = args.tip and dpi(args.tip) or dpi(mt.powerline_tip)
   -- THEÓREMA DA GUARNIÇÃO MÍNIMA (vide metrics.lua): pad >= T + G, com G = 8 de folga
   -- visível. Simétrico, de sorte que o conteúdo se centre entre as duas diagonaes.
   local pad_l      = args.pad_l or (tip + dpi(8))
@@ -67,10 +69,10 @@ local function chevron_seg(args)
   --   nenhum dos dous-> entalhe côncavo (socket), que RECEBE a ponta do anterior.
   -- Espelhada em x se point_left.
   local arrow = args.flat
-    and shapes.powerline { point_left = point_left, flat_left = true }
+    and shapes.powerline { point_left = point_left, flat_left = true, tip = tip }
     or (terminus
-      and shapes.powerline { point_left = point_left, flat_left = false }
-      or  shapes.powerline { point_left = point_left, socket = true })
+      and shapes.powerline { point_left = point_left, flat_left = false, tip = tip }
+      or  shapes.powerline { point_left = point_left, socket = true, tip = tip })
 
   -- Na variante PLANA, o flanco chato não tem diagonal alguma a evitar: a guarnição desse
   -- lado dispensa a folga de T (do contrário o conteúdo ficaria visivelmente descentrado).
