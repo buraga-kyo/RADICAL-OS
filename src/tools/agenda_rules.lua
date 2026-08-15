@@ -2,6 +2,24 @@ local M = {}
 
 local DIAS = { "DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO" }
 local MESES = { "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ" }
+local XP_POR_NIVEL = 250
+local PATENTES = { "NOVATO", "INICIADO", "OPERADOR", "VETERANO", "ELITE", "MESTRE", "LENDA" }
+
+function M.nivel(xp)
+  return math.floor(xp / XP_POR_NIVEL) + 1
+end
+
+function M.progresso_do_nivel(xp)
+  return (xp % XP_POR_NIVEL) / XP_POR_NIVEL
+end
+
+function M.patente(xp)
+  return PATENTES[math.min(M.nivel(xp), #PATENTES)]
+end
+
+function M.moedas(xp, gasto)
+  return math.max(0, math.floor(xp) - math.floor(gasto))
+end
 
 function M.hoje() return os.date("%Y-%m-%d") end
 
