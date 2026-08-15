@@ -11,12 +11,12 @@
 -- pixels de altura (ora 19 — METADE da de outr'ora, por decreto do operador), que por si
 -- reserva a área de trabalho (struts automáticos, sem o antigo hack manual):
 --
---   [ ▤ tags · tagctl ]          〈 app 〉〈 app 〉〈 app 〉            [DATA] ⌨ ⏻
+--   [ ▤ tags · tagctl ]          〈 app 〉〈 app 〉〈 app 〉                    ⌨ ⏻
 --   └───── esquerda ────┘        └──── centro (tasklist, flex) ────┘  └── direita ──┘
 --
--- (O relógio HH:MM foi EXTIRPADO da barra a pedido do operador; a hora vive no dashboard
---  TIME, que a pílula da DATA abre. O ▤ da esquerda é o guia de leiautes, que precede as
---  abas.)
+-- (O relógio HH:MM foi EXTIRPADO da barra a pedido do operador; e após elle sahiu também
+--  a DATA — «retirar o widget de calendário» —, donde a fita da direita se reduz ao
+--  teclado e ao poder. O ▤ da esquerda é o guia de leiautes, que precede as abas.)
 --
 -- Assignatura da funcção (do domínio ao contra-domínio):
 --   return function(s, opts) ... end
@@ -70,34 +70,15 @@ return function(s, opts)
   local toggle
 
   ----------------------------------------------------------------------------------------
-  -- RELÓGIO da secção direita (kit `.rightc`). Distinguem-se, à maneira do kit, DUAS peças:
-  --   * clock_hm  — o «HH:MM» NU (kit .loztail__hm, ExtraBold 13, text_bright), não clicável;
-  --   * datepill  — a pílula da DATA (kit .datepill), clicável, que abre o dashboard TIME.
+  -- DA EXTINCÇÃO DO CALENDÁRIO NA BARRA (decreto do operador). Primeiro sahiu o «HH:MM»
+  -- («não quero ver as horas no wibox superior»); ora sáe também a DATA, que era quanto
+  -- restava do relógio e a única porta do dashboard TIME. Com ella se vão o seu textbox,
+  -- o seu chevron, a cadeia de despertares alinhada ao minuto que a mantinha verdadeira,
+  -- e o REFLEXO DE ESTADO (`active_group`/`refresh_active`) — que, desde que os lozangos
+  -- cederam logar á fita de programmas, a nenhuma outra peça servia. Nada mais na fita da
+  -- direita accende por dashboard aberto; o `toggle` conserva-se, pois é pelos lozangos de
+  -- telemetria (s.dashboard_toggle) que os painéis se manifestam. — Braga Us.
   ----------------------------------------------------------------------------------------
-  -- DECRETO DO OPERADOR: o HH:MM foi EXTIRPADO da barra — «não quero ver as horas no
-  -- wibox superior». Sobrevive sómente a DATA (que abre o dashboard TIME, onde o
-  -- calendário e os relógios do mundo já dão a hora). — Braga Us.
-  local clock_date = wibox.widget {
-    text   = "---",
-    font   = ft.fill_date,    -- barra cheia: data grande
-    valign = "center",
-    widget = wibox.widget.textbox,
-  }
-
-  -- A DATA já não é uma pílula própria: vira um chevron_seg (mesmo powerline do DS), erguido na
-  -- secção direita. Aqui só sobrevive o `clock_date` (o textbox), que o seg envolve como conteúdo.
-
-  ----------------------------------------------------------------------------------------
-  -- REFLEXO DE ESTADO — o kit acende o segmento do grupo cujo dashboard esteja aberto. O
-  -- `active_group` retém o grupo vigente; `refresh_active` propaga-o às pílulas (:set_active).
-  -- Referencia os lozangos e a datepill, donde carece de estar definido APÓS elles.
-  ----------------------------------------------------------------------------------------
-  local active_group
-  local date_seg            -- fwd-decl: o seg da DATA (chevron) nasce adiante, na secção direita
-  local function refresh_active()
-    local g = active_group
-    if date_seg then date_seg:set_active(g == "time") end   -- só o seg da DATA (TIME) reflecte grupo
-  end
 
   ----------------------------------------------------------------------------------------
   -- COMPOSIÇÃO DAS SECÇÕES da barra (kit `.topbar__left` | `.topbar__center` | `.rightc`).
@@ -189,13 +170,8 @@ return function(s, opts)
   -- de cada seg no socket do vizinho; o poder (extremo direito) é o terminus convexo. Cliques ficam
   -- nos segs (data→TIME e acende via refresh_active; kb→toggle; poder→powermenu).
   local rtip = dpi(mt.powerline_tip)
-  date_seg = chevron_seg {
-    content = { clock_date, fg = p.launcher_ring_on, widget = wibox.container.background },
-    on_click = function() toggle("time") end,
-  }
   local right_section = wibox.layout.fixed.horizontal()
   right_section.spacing = -rtip
-  right_section:add(date_seg)
   -- DA EXTINCÇÃO DA BANDEJA (decreto do operador: «retirar o widget de apps de segundo
   -- plano»). A bandeja do systema — o seg que ostentava os ícones depositados pelos
   -- programmas residentes — sáe da fita por inteiro, e com ella o seu enxerto condicional
@@ -372,8 +348,7 @@ return function(s, opts)
   -- Enunciado: se o popup nomeado já está visível, occulta-se; do contrário, occultam-se
   -- TODOS e exhibe-se apenas este (invariante: só um aberto de cada vez). Accende-se a sondagem
   -- do grupo aberto e apaga-se a dos fechados — donde, como corollário, os painéis de dashboard
-  -- NÃO sondam (ss/proc/nvidia-smi/pactl) enquanto occultos. Ao cabo, retém-se o grupo activo e
-  -- reflecte-se o seu realce nos segmentos (:set_active). Q.E.D.
+  -- NÃO sondam (ss/proc/nvidia-smi/pactl) enquanto occultos. Q.E.D.
   function toggle(name)
     local target = dashboards[name]
     if not target then return end
@@ -384,8 +359,6 @@ return function(s, opts)
     end
     target.visible = not was_visible
     set_group_sampling(name, target.visible)
-    active_group = target.visible and name or nil   -- NOVO: retém o grupo vigente
-    refresh_active()                                -- NOVO: acende o segmento do grupo aberto
   end
   s.dashboard_toggle = toggle                        -- NOVO: export p/ a MonitorBar (consulta preguiçosa)
 
@@ -427,32 +400,10 @@ return function(s, opts)
   --  — foram removidas junto com a fita de estatística. A telemetria (e o toque que abre os
   --  dashboards / o controlador de volume) vive agora na MonitorBar do rodapé.]
 
-  --------------------------------------------------------------------------------
-  -- DATA — funcção de Braga Us que verte a data por os.date na própria peça (synchrona,
-  -- de custo ínfimo; não invoca shell algum). O «HH:MM» já não se pinta: sahiu da barra
-  -- por decreto do operador. Conserva-se o passo de MINUTO (a data muda á meia-noite e o
-  -- despertar por minuto é já o mínimo desta cadeia).
-  --------------------------------------------------------------------------------
-  local function update_clock()
-    clock_date:set_text(os.date("%b %d"))
-  end
-
-  -- LEMMA DO RELÓGIO ALINHADO AO MINUTO (Braga Us): o mostrador é de resolução
-  -- minuto (HH:MM), mas o relógio pulsava a cada 2 s — ~30 despertares por minuto,
-  -- dos quaes um só muda o texto. Ora re-agenda-se a si próprio para o PRÓXIMO
-  -- minuto exacto (60 − os.time()%60, com folga de 50 ms): um despertar por minuto.
-  -- A guarda de geração (s._cc_clock_gen) faz a cadeia cessar se uma re-montagem a
-  -- superar — pois uma cadeia auto-reagendada não se detém por :stop().
-  update_clock()
-  s._cc_clock_gen = (s._cc_clock_gen or 0) + 1
-  local gen = s._cc_clock_gen
-  local function tick_clock()
-    if s._cc_clock_gen ~= gen then return false end -- montagem superada: extingue-se
-    update_clock()
-    gears.timer.start_new(60 - (os.time() % 60) + 0.05, tick_clock)
-    return false
-  end
-  gears.timer.start_new(60 - (os.time() % 60) + 0.05, tick_clock)
+  -- [Extincto o mostrador da data, extingue-se com elle a CADEIA DE DESPERTARES que o
+  --  mantinha verdadeiro — um por minuto exacto (60 − os.time()%60), governada pela guarda
+  --  de geração s._cc_clock_gen. A barra, ora, não pulsa: relógio periódico algum lhe
+  --  resta. — Braga Us.]
 
   return bar
 end
