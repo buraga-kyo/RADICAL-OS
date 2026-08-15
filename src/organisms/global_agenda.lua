@@ -376,11 +376,9 @@ return function(s)
     else
         gif_total, gif_done = 0, 0 -- indeterminado: o convert ainda lavra
         notify_progress("A EXTRAHIR OS QUADROS")
-        -- o `&& touch .done` é DEPENDÊNCIA SEMÂNTICA (marca só o convert são),
-        -- não a fusão de membros independentes que a regra do ';' proscreve.
         local cmd = string.format(
-          "mkdir -p %s && { convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && touch %s.done; }; ls %s*.png 2>/dev/null | wc -l",
-          dq, GIF_PATH, dq, dq, dq)
+          "mkdir -p %s && rm -f %sframe_*.png %s.manifest %s.done && convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && ls %sframe_*.png 2>/dev/null | wc -l",
+          dq, dq, dq, dq, GIF_PATH, dq, dq)
         awful.spawn.easy_async_with_shell(cmd, function(out)
           if geracao_pedida ~= geracao_da_carga then return end
           local n = tonumber(out:match("%d+")) or 0
