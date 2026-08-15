@@ -18,8 +18,11 @@ while [ "$indice" -lt "$quantidade" ]; do
   else
     uso='-- --'
   fi
+  set -- $uso
+  cpu="$1"
+  rss="$2"
   retrato=$(awesome-client < "$consulta" 2>/dev/null | tr '\n\t' '  ')
-  printf '%s\t%s\t%s\n' "$(date +%s.%N)" "$uso" "$retrato" >> "$destino"
+  printf '%s\t%s\t%s\t%s\n' "$(date +%s.%N)" "$cpu" "$rss" "$retrato" >> "$destino"
   indice=$((indice + 1))
   sleep 1
 done
