@@ -436,6 +436,31 @@ local keys = gears.table.join(
     end,
     { description = "Toggle keyboard layout", group = "System" }
   ),
+  -- ── DOS ARRANJOS DIRECTOS (decreto do operador) ──────────────────────────
+  -- O giro cyclico (supra) serve enquanto os arranjos são dous; querendo-se um
+  -- arranjo CERTO, porém, o cyclo obriga a contar quantas vezes se prema — e a
+  -- errar, se o estado corrente não fôr o suposto. Ora se atam as duas lettras
+  -- que os nomeiam: «b» de brasileiro, «u» de americano (us). Ambas emittem
+  -- "kblayout::set", que o molecular applica por setxkbmap e relê em seguida,
+  -- de sorte que premir duas vezes a mesma tecla é idempotente. — Braga Us.
+  -- modkey+#56 (a lettra «b»): impõe o arranjo BRASILEIRO.
+  awful.key(
+    { modkey },
+    "#56",
+    function()
+      awesome.emit_signal("kblayout::set", "br")
+    end,
+    { description = "Keyboard layout: br", group = "System" }
+  ),
+  -- modkey+#30 (a lettra «u»): impõe o arranjo AMERICANO.
+  awful.key(
+    { modkey },
+    "#30",
+    function()
+      awesome.emit_signal("kblayout::set", "us")
+    end,
+    { description = "Keyboard layout: us", group = "System" }
+  ),
   -- modkey+#22 (Braga Us): DECLARA a janella corrente como fluctuante — interroga o
   --                WM_CLASS, ancora a regra e a inscreve em rules.txt se ainda não consta.
   awful.key(
