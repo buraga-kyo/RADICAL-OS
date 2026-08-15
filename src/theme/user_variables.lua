@@ -80,12 +80,31 @@ user_vars = {
   -- ─────────────────────────────────────────────────────────────────────────
   global_agenda = {
     tag = "GLOBAL AGENDA",   -- o nome da tag que ergue o véu (e da tag 1 ao arranque)
-    gif_stride = 2,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
-                             -- nativos 1024x576 ≈ 85 MiB; com stride 2 ficam ~42 MiB e o
-                             -- cyclo dura o mesmo — só a fluidez cai de 10 a 5 qps).
-    gif_interval = 0.1,      -- intervalo por quadro ANTES do stride (o GIF original é 10 qps)
+    gif_stride = 1,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
+                             -- nativos 1024x576 ≈ 85 MiB residentes; a residência é SÓ da
+                             -- estadia na tag — o game_mode evicta os quadros cache_ttl
+                             -- segundos após a sahida. Stride 2 = ~42 MiB e metade dos qps.
+    gif_interval = 0.06,     -- intervalo por quadro ANTES do stride. MEDIDO por identify:
+                             -- delay 6cs por quadro = 16,7 qps nativos (o antigo "10 qps"
+                             -- era lenda — o cyclo verdadeiro dura 36 x 0,06 = 2,16 s).
     alarm_sound  = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga",
     reward_sound = "/usr/share/sounds/freedesktop/stereo/complete.oga",
+  },
+
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DO GAME MODE — a GLOBAL AGENDA vestida de systema pleno (vide
+  -- src/organisms/game_mode.lua): barra grande ao topo, deck de telemetria
+  -- grande ao rodapé, gráficos rolando por fase sub-amostra. Tudo aqui SÓ
+  -- vive enquanto a tag da agenda está eleita; fóra d'ella, zero timers.
+  -- ─────────────────────────────────────────────────────────────────────────
+  game_mode = {
+    fps = 60,             -- laço de render do deck (165 disponível; a 60 o passo do scroll
+                          -- já é sub-pixel por frame — mais fps = só custo térmico)
+    topbar_h = 48,        -- barra suncore do topo, só na GLOBAL AGENDA
+    deck_h = 340,         -- deck de telemetria do rodapé (cobre a barra rasa; struts INTACTOS)
+    cache_ttl = 300,      -- segundos após sair da agenda até descartar os quadros do GIF de fundo
+    sample_interval = 1,  -- segundos entre amostras das sondas do deck
+    heavy_mult = 2,       -- sondas caras (nvidia-smi/hwmon/pactl, ping+ss) a cada N amostras
   },
 
   -- Estabeleça-se a fonte segundo este formato:
@@ -179,12 +198,12 @@ user_vars = {
                               -- Cinco, e não um: o lozango é signal BINÁRIO (passou dos 80% ou
                               -- não), e para isso a frescura de um segundo é desperdício de
                               -- fork. Um tique = UM invólucro de shell, e nada mais.
-      gif_stride = 2,         -- guarda-se 1 quadro em cada N do GIF do lançador. 150 quadros a
-                              -- 110x110 ARGB pesam 7,3 MiB residentes PARA SEMPRE; com stride 2
-                              -- ficam 75 (-3,6 MiB) e o intervalo dobra, de sorte que a duração
-                              -- do cyclo NÃO muda — só a fluidez cae de 20 a 10 quadros/s, o que
-                              -- é assaz para um ornato. Ponha-se 1 para o GIF pleno.
-      gif_base_interval = 0.05, -- intervalo por quadro ANTES do stride (era ANIM_INTERVAL)
+      gif_stride = 1,         -- guarda-se 1 quadro em cada N do GIF do lançador. 150 quadros a
+                              -- 110x110 ARGB pesam 7,3 MiB residentes após a primeira abertura
+                              -- (o lançador é global — não soffre o TTL da agenda). Stride 2
+                              -- corta a metade da fluidez por -3,6 MiB.
+      gif_base_interval = 0.05, -- RESERVA por quadro ANTES do stride: só vige quando o
+                              -- delays.txt (delays nativos medidos por identify) faltar.
     },
   },
 

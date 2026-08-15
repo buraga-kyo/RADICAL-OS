@@ -78,6 +78,17 @@ return {
   --    expresso do usuário: o prompt "BUSCAR:" é peça de marca, não dado) ──────
   search = disp.." 10",
 
+  -- ── Papéis do GAME MODE (a GLOBAL AGENDA vestida de systema pleno: barra
+  --    grande, deck de telemetria grande — vide src/organisms/game_*.lua) ─────
+  game_tag     = mono..", ExtraBold 16", -- aba de tag grande da barra do topo
+  game_clock   = mono..", ExtraBold 20", -- relógio HH:MM:SS da barra do topo
+  game_wordmark= disp.." 28",            -- wordmark Xirod (barra do topo e écran de carga)
+  game_readout = mono..", ExtraBold 26", -- leitura grande dos módulos do deck
+  game_unit    = mono..", Bold 11",      -- prefixo/unidade da leitura grande
+  game_lbl     = disp.." 13",            -- marca do módulo (GPU/CPU/…) em Xirod, peça de marca
+  game_sub     = mono..", Bold 9",       -- células/sub-rótulos do deck
+  game_status  = mono..", ExtraBold 12", -- linha de estado do écran de carga
+
   -- ── Funcção `display` — a fonte de marca, ao serviço de Braga Us ─────────
   -- Propósito: compor a cadeia da fonte Xirod SÓMENTE para o wordmark e para os
   --   rótulos de marca da MonitorBar — nunca para dados (vide DS §4).
