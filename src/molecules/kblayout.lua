@@ -104,8 +104,16 @@ end
 -- Funcção soberana, da penna de Braga Us. Domínio: `s`, o écran em que se assenta a
 -- pílula. Contra-domínio: o próprio widget (a pílula), que se devolve ao chamador.
 -- Effeito: assegura os enlaces e regista a pílula no rol das que ostentam o estado.
-return function(s)
+-- `opts` (facultativos; omittidos, valem as medidas da fita rasa): `flag_w`/`flag_h`
+-- — a medida do pendão em pixels JÁ convertidos; `text_role` — o papel typográphico da
+-- sigla; `gap` — o afastamento entre pendão e sigla. A barra grande da GLOBAL AGENDA
+-- passa-os todos, que ali a fita mede quarenta pixels e não dezoito.
+return function(s, opts)
   ensure_wired()
+  opts = opts or {}
+  local flag_w = opts.flag_w or dpi(mt.kb_flag_w)
+  local flag_h = opts.flag_h or dpi(mt.kb_flag_h)
+  local gap    = opts.gap or dpi(mt.seg_gap)
 
   -- ── DO PENDÃO EM LOGAR DO GLYPHO (decreto do operador: «melhore a visualização») ──
   -- O emblema era o glypho «keyboard» do catálogo Material: uma moldura com DEZESSEIS
@@ -119,12 +127,12 @@ return function(s)
   -- `fixed` sommaria o seu espaçamento ainda que o membro medisse zero.
   local pendao = flag {
     country = (current_layout and FLAGGED[current_layout]) and current_layout or "us",
-    width   = dpi(mt.kb_flag_w),
-    height  = dpi(mt.kb_flag_h),
+    width   = flag_w,
+    height  = flag_h,
   }
   local pendao_wrap = wibox.widget {
     pendao,
-    right   = dpi(mt.seg_gap),
+    right   = gap,
     visible = (current_layout ~= nil and FLAGGED[current_layout]) or false,
     widget  = wibox.container.margin,
   }
@@ -133,7 +141,7 @@ return function(s)
     lead        = pendao_wrap,             -- o pendão toma o logar do antigo glypho
     spacing     = 0,                       -- o intervallo vive na margem do pendão (vide supra)
     text        = current_layout or "",
-    text_role   = "fill_kb",
+    text_role   = opts.text_role or "fill_kb",
     chrome      = false,                   -- sem casca própria: a fita de chevron a veste (clique no seg)
     fg          = p.launcher_ring_on,      -- laranja da borda das janelas (a pedido)
   }

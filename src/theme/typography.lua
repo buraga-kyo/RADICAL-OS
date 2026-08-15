@@ -93,6 +93,10 @@ return {
   game_unit    = mono..", Bold 9",       -- prefixo/unidade da leitura grande
   game_lbl     = disp.." 11",            -- marca do módulo (GPU/CPU/…) em Xirod, peça de marca
   game_sub     = mono..", Bold 8",       -- células/sub-rótulos do deck raso
+  -- Papel das pílulas da barra grande (sigla do teclado, mez do calendário): DADO, e
+  -- por isso mono (DS §4) — a Xirod fica ao nome da área e ao wordmark. Corpo 14: lê-se
+  -- de relance na fita de 40px sem competir com o relógio de 20. — Braga Us.
+  game_pill    = mono..", ExtraBold 14",
   game_status  = mono..", ExtraBold 12", -- linha de estado do écran de carga
 
   -- ── Funcção `display` — a fonte de marca, ao serviço de Braga Us ─────────
