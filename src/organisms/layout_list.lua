@@ -38,14 +38,21 @@ local glyph_color = p.launcher_ring_on
 -- devolve por contra-domínio o emblema da disposição: o glypho da disposição vigente
 -- envolto n'um chevron_seg do systema. Atam-se os botões (esquerdo/roda avançam,
 -- direito/roda recuam) e escuta-se property::layout para repintar a cada mudança.
-return function(s)
-  -- O glypho recebe medida EXPLÍCITA (topbar_icon): sem ella, a imagebox de `resize`
-  -- estira-se ao vão offerecido e, na barra rasa, o emblema ficava ora anão ora
-  -- decepado. Centra-se por `valign` (vide a memória do imagebox valign). — Braga Us.
+-- `opts` (todos facultativos; omittidos, valem os da fita rasa, donde o chamador
+-- pregresso nada muda): `height` — a altura do segmento em pixels JÁ convertidos;
+-- `tip` — o comprimento da ponta em pixels CRÚS (que o chevron_seg converte por si);
+-- `icon_size` — o corpo do glypho, já convertido. A barra grande da GLOBAL AGENDA
+-- passa os tres, para que o guia abra a sua fita como abre a da barra rasa.
+return function(s, opts)
+  opts = opts or {}
+  -- O glypho recebe medida EXPLÍCITA: sem ella, a imagebox de `resize` estira-se ao vão
+  -- offerecido e, na barra rasa, o emblema ficava ora anão ora decepado. Centra-se por
+  -- `valign` (vide a memória do imagebox valign). — Braga Us.
+  local icon_sz = opts.icon_size or dpi(mt.topbar_icon)
   local layout_icon = wibox.widget {
     resize = true,
-    forced_width  = dpi(mt.topbar_icon),
-    forced_height = dpi(mt.topbar_icon),
+    forced_width  = icon_sz,
+    forced_height = icon_sz,
     valign = "center",
     halign = "center",
     widget = wibox.widget.imagebox
@@ -60,6 +67,8 @@ return function(s)
     content    = layout_icon,
     point_left = false,
     flat       = true,
+    height     = opts.height,   -- nil = a altura de defeito da molécula (fita rasa)
+    tip        = opts.tip,      -- nil = a ponta de defeito (mt.powerline_tip)
   }
 
   -- Táboa de correspondência disposta pelo Doutor Braga Us: ao nome de cada
