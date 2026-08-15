@@ -112,19 +112,31 @@ return function(s, deps)
     if on then enter() else exit() end
   end
 
-  tag.connect_signal("property::selected", function(t)
+  local function ao_seleccionar_tag(t)
     if t.screen == s then sync() end
-  end)
-  tag.connect_signal("property::name", function(t)
+  end
+  local function ao_renomear_tag(t)
     if t.screen == s then sync() end
-  end)
+  end
+  tag.connect_signal("property::selected", ao_seleccionar_tag)
+  tag.connect_signal("property::name", ao_renomear_tag)
 
   -- Ao arranque a tag 1 já nasceu eleita; espia-se deferido — e DEPOIS da
   -- delayed_call da agenda (enfileirada primeiro em radical_wm/init.lua),
   -- donde o véu mapeia antes das barras. A ordem importa e favorece-nos.
   gears.timer.delayed_call(sync)
 
-  return { enter = enter, exit = exit }
+  local api = { enter = enter, exit = exit }
+  function api:destroy()
+    exit()
+    if ttl_timer then ttl_timer:stop(); ttl_timer = nil end
+    tag.disconnect_signal("property::selected", ao_seleccionar_tag)
+    tag.disconnect_signal("property::name", ao_renomear_tag)
+    if topbar then topbar:destroy() end
+    if telemetry then telemetry:destroy() end
+    if loader then loader:destroy() end
+  end
+  return api
 end
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
