@@ -42,14 +42,14 @@
 ------------------------------------------------------------------------------------------
 
 local awful  = require("awful")
-local gears  = require("gears")
 local wibox  = require("wibox")
 local dpi    = require("beautiful.xresources").apply_dpi
 local p      = require("src.theme.palette")
 local mt     = require("src.theme.metrics")                -- fichas métricas cruas (o dpi() applica-se no logar de uso)
-local ft     = require("src.theme.typography")             -- os papéis typográphicos de Pango
 local chevron_seg = require("src.molecules.chevron_seg")   -- casca powerline reutilizável (fita da direita)
-require("src.core.signals") -- assegura o Hover_signal global, sem o qual Braga Us nada demonstra
+-- (Sahiram com a data: `gears`, que só governava a cadeia do relógio; a typographia `ft`,
+--  que só vestia o mostrador; e `src.core.signals`, cujo Hover_signal só o `make_clickable`
+--  da pílula invocava — e que o rc.lua já carrega ao arranque, para toda a Casa.)
 
 -- Funcção-mestra, urdida e demonstrada pelo Doutor Braga Us: edifica a Barra de Comando inteira
 -- para uma dada tela. Domínio: (s) a tela; (opts) táboa das secções (left_widgets, right_extra,
@@ -363,19 +363,10 @@ return function(s, opts)
   s.dashboard_toggle = toggle                        -- NOVO: export p/ a MonitorBar (consulta preguiçosa)
 
   ----------------------------------------------------------------------------------------
-  -- CLIQUES — a fita central (tasklist) traz o seu próprio clique/hover por cliente; aqui só se
-  -- ata o clique da datepill, que abre/fecha o dashboard TIME.
+  -- CLIQUES — nenhum se ata n'este logar. A fita central (tasklist) traz o seu próprio
+  -- toque e realce por cliente; as peças da fita da direita trazem os seus no chevron que
+  -- as veste. (Sahiu com a data o auxiliar `make_clickable`, seu único freguez.)
   ----------------------------------------------------------------------------------------
-  -- Funcção de Braga Us que torna tangível um widget: dado (w) o widget e (on_click) a acção,
-  -- imprime-lhe o realce de hover (cursor de mão) e liga o botão esquerdo do rato ao dito clique.
-  local function make_clickable(w, on_click)
-    Hover_signal(w, nil, p.glow_ice)
-    w:buttons(gears.table.join(
-      awful.button({}, 1, on_click)
-    ))
-  end
-
-  -- (a data agora é um chevron_seg com on_click próprio — ver right_section)
 
   ----------------------------------------------------------------------------------------
   -- A BARRA — UMA awful.wibar full-width, rasa, assente flush ao RODAPÉ (decreto do
