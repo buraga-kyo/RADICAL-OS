@@ -67,6 +67,7 @@ local UGA          = (user_vars and user_vars.global_agenda) or {}
 local TAG_NAME     = UGA.tag or "GLOBAL AGENDA"
 local GIF_STRIDE   = math.max(1, math.floor(tonumber(UGA.gif_stride) or 2))
 local GIF_INTERVAL = (tonumber(UGA.gif_interval) or 0.1) * GIF_STRIDE
+local GIF_LOAD_INTERVAL = math.max(0.01, tonumber(UGA.gif_load_interval) or 0.04)
 local ALARM_SOUND  = UGA.alarm_sound or "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
 local REWARD_SOUND = UGA.reward_sound or "/usr/share/sounds/freedesktop/stereo/complete.oga"
 
@@ -343,7 +344,7 @@ return function(s)
     if gif_timer and gif_timer.started then gif_timer:stop() end
   end
 
-  -- Carga assíncrona: um quadro por tique de 1 ms (jamais se trava o laço).
+  -- Carga compassada: um quadro por tique, com respiro para entrada e desenho.
   -- Reporta o progresso por quadro — sucesso OU falha avançam o contador, de
   -- sorte que o écran-de-carga jamais estanca n'um PNG corrompido.
   local function load_surfaces_async(paths, geracao_pedida)
@@ -352,7 +353,7 @@ return function(s)
     gif_total, gif_done, gif_ready = #paths, 0, false
     notify_progress("A DECODIFICAR A CIDADE")
     gif_load_timer = gears.timer {
-      timeout   = 0.001,
+      timeout   = GIF_LOAD_INTERVAL,
       autostart = true,
       callback  = function()
         if geracao_pedida ~= geracao_da_carga then
