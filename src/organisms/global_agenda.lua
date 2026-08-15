@@ -98,7 +98,7 @@ local function today() return os.date("%Y-%m-%d") end
 
 local state
 local function fresh_state()
-  return {
+  local api = {
     _schema     = 1,
     day         = today(),
     xp          = 0,     -- XP acumulado de toda a campanha
@@ -1401,6 +1401,18 @@ return function(s)
     end,
     quality_mode = function() return modo_de_qualidade end,
   }
+  function api:destroy()
+    hide()
+    if alarm_timer.started then alarm_timer:stop() end
+    s:disconnect_signal("property::geometry", recompor_geometria)
+    tag.disconnect_signal("property::selected", ao_seleccionar_tag)
+    tag.disconnect_signal("property::name", ao_renomear_tag)
+    tag.disconnect_signal("tagged", ao_receber_cliente)
+    progress_cb = nil
+    overlay.visible = false
+    release_frames()
+  end
+  return api
 end
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
