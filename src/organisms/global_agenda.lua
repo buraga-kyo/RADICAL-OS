@@ -379,10 +379,11 @@ return function(s)
         local cmd = string.format(
           "mkdir -p %s && rm -f %sframe_*.png %s.manifest %s.done && convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && ls %sframe_*.png 2>/dev/null | wc -l",
           dq, dq, dq, dq, GIF_PATH, dq, dq)
-        awful.spawn.easy_async_with_shell(cmd, function(out)
+        awful.spawn.easy_async_with_shell(cmd, function(out, _, _, codigo)
           if geracao_pedida ~= geracao_da_carga then return end
           local n = tonumber(out:match("%d+")) or 0
-          if n > 0 then
+          if codigo == 0 and n > 0 then
+            cache_manifest.marcar(FRAMES_DIR, GIF_SIGNATURE, n)
             collect(n)
           else
             local ok, surf = pcall(gears.surface.load_uncached, GIF_PATH)
