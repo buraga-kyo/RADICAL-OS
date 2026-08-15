@@ -183,9 +183,20 @@ return function(s, opts)
       content = opts.right_kb, on_click = function() awesome.emit_signal("kblayout::toggle") end,
     })
   end
+  -- O PODER, que FECHA a fita, deixa de rematar em vértice convexo (`terminus`) e passa a
+  -- rematar em ARESTA PLANA (`flat`). DEMONSTRAÇÃO (decreto do operador: «bunda da lateral
+  -- direita reta, colada no limite do monitor, sem margem»): sendo a fita apontada á
+  -- esquerda, a variante `flat` deixa-lhe a ponta aguda á ESQUERDA — que entra no vizinho,
+  -- como convém — e o flanco DIREITO recto em x = w. Ora a barra é full-width e a sua
+  -- guarnição direita é ZERO; logo esse flanco coincide com a última columna de pixels do
+  -- écran, e o botão encosta na orla por toda a altura, e não sómente no bico. Com o
+  -- vértice convexo de outr'ora, ao contrário, sómente o bico (a meia altura) tocava a
+  -- orla, e as duas diagonaes abriam ali dous triangulos de fundo — a «margem» que o
+  -- operador via. Corollário do kit: sendo plano o flanco, não há diagonal que evitar
+  -- d'esse lado, donde o chevron_seg reduz por si a guarnição direita de T+8 a 8. Q.E.D.
   if opts.right_widget then
-    right_section:add(chevron_seg {                                                   -- poder (terminus)
-      content = opts.right_widget, terminus = true,
+    right_section:add(chevron_seg {                                                   -- poder (remate plano)
+      content = opts.right_widget, flat = true,
       on_click = function() awesome.emit_signal("module::powermenu:show") end,
     })
   end
