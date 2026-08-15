@@ -19,9 +19,22 @@ local function carregar_tabela(caminho)
   return valor
 end
 
+local function compativel(estado, padrao)
+  if not estado then return false end
+  for chave, valor in pairs(padrao) do
+    if estado[chave] ~= nil and type(estado[chave]) ~= type(valor) then
+      return false
+    end
+  end
+  return true
+end
+
 function M.carregar(caminho, padrao)
   local estado = carregar_tabela(caminho)
-    or carregar_tabela(caminho .. ".bak")
+  if not compativel(estado, padrao) then
+    estado = carregar_tabela(caminho .. ".bak")
+  end
+  if not compativel(estado, padrao) then estado = nil end
   if not estado then return padrao end
   for chave, valor in pairs(padrao) do
     if estado[chave] == nil then estado[chave] = valor end
