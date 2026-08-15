@@ -78,14 +78,28 @@ local function new(child)
   end
 
   function box:freeze(ctx, w, h)
-    if self._snapshot or not self._original then return end
-    local superficie = wibox.widget.draw_to_image_surface(
-      self._original, math.ceil(w), math.ceil(h), cairo.Format.ARGB32, ctx)
-    self._snapshot = wibox.widget {
-      image = superficie, resize = false, widget = wibox.widget.imagebox,
-    }
+    if not self._original then return end
+    if not self._snapshot then
+      local superficie = wibox.widget.draw_to_image_surface(
+        self._original, math.ceil(w), math.ceil(h), cairo.Format.ARGB32, ctx)
+      self._snapshot = wibox.widget {
+        image = superficie, resize = false, widget = wibox.widget.imagebox,
+      }
+    end
+    if self._child == self._snapshot then return end
     self._child = self._snapshot
     self:emit_signal("widget::layout_changed")
+  end
+
+  function box:thaw()
+    if self._child == self._original then return end
+    self._child = self._original
+    self:emit_signal("widget::layout_changed")
+  end
+
+  function box:invalidate_snapshot()
+    self:thaw()
+    self._snapshot = nil
   end
 
   -- Fixador da escala: confina a [0.01, 8] e reclama re-leiaute (a geometria muda).
