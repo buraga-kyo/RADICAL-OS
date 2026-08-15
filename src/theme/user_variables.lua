@@ -98,13 +98,13 @@ user_vars = {
   -- vive enquanto a tag da agenda está eleita; fóra d'ella, zero timers.
   -- ─────────────────────────────────────────────────────────────────────────
   game_mode = {
-    -- fps: omittido = a TAXA NATIVA do monitor (performance.refresh_rate, 165)
-    -- — «tudo FLUIDO SEM DELAY». Declare um número aqui só para conter o laço.
     topbar_h = 48,        -- barra suncore do topo, só na GLOBAL AGENDA
     deck_h = 53,          -- deck de telemetria do rodapé: ~10% mais alto que a barra do topo
                           -- (decreto do operador). UMA linha por módulo, gráfico ao fundo.
                           -- Cobre a barra rasa; struts INTACTOS.
     deck_snap = 30,       -- pressa do tween do baralho (decaimento/s; ~100ms de assento)
+    deck_fps = 60,        -- cadência máxima do baralho; evita leiaute a 165 Hz
+    graph_fps = 30,       -- cadência visual da telemetria; dados chegam a 1 Hz
     cache_ttl = 300,      -- segundos após sair da agenda até descartar os quadros do GIF de fundo
     sample_interval = 1,  -- segundos entre amostras das sondas do deck
     heavy_mult = 2,       -- sondas caras (nvidia-smi/hwmon/pactl, ping+ss) a cada N amostras
