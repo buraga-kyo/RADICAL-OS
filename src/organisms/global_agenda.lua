@@ -311,7 +311,7 @@ return function(s)
     cr:fill()
   end
 
-  local overlay -- (o véu-wibox; definido no Capítulo 4)
+  local overlay, anim_timer -- véu e animação, definidos nos capítulos seguintes
 
   local function gif_start()
     if gif_timer then
@@ -325,6 +325,9 @@ return function(s)
         if #gif_surfaces == 0 then return end
         if mousegrabber and mousegrabber.isrunning and mousegrabber.isrunning() then
           return -- não anima durante o mover/redimensionar de janela
+        end
+        if anim_timer and anim_timer.started then
+          return -- a resposta do baralho precede o ornamento do fundo
         end
         if overlay and not overlay.visible then
           gif_timer:stop() -- gate de segurança; hide() já o detém
@@ -1152,7 +1155,6 @@ return function(s)
   -- A animação: aproximação exponencial (o mesmo temperamento do lançador),
   -- á taxa do monitor e com a pressa de DECK_SNAP (vide os tokens, supra).
   local ALPHA = 1 - math.exp(-DECK_SNAP * DECK_DT)
-  local anim_timer
   local function animate()
     if anim_timer and anim_timer.started then return end
     anim_timer = anim_timer or gears.timer {
