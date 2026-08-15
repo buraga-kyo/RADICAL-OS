@@ -455,7 +455,8 @@ echo "CORES:$(nproc 2>/dev/null)"
   local sample_timer = gears.timer { timeout = INTERVAL, autostart = false, callback = sample_tick }
 
   -- ── O LAÇO DE RENDER (um só para os quatro gráficos) ──────────────────────
-  local render_timer = gears.timer {
+  local render_timer
+  render_timer = gears.timer {
     timeout   = 1 / FPS,
     autostart = false,
     callback  = function()
