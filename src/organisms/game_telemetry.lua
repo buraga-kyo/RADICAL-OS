@@ -370,10 +370,12 @@ return function(s, opts)
         if fields[9] then tx_sum = tx_sum + fields[9] end
       end
     end
-    local now = os.time()
+    -- O relógio monotónico mede o intervallo real da sonda, sem degraus de um
+    -- segundo nem saltos quando o relógio civil é corrigido.
+    local instante = GLib.get_monotonic_time() / 1e6
     local up_rate, down_rate = 0, 0
     if prev_rx and prev_tx and prev_net_time then
-      local dt = now - prev_net_time
+      local dt = instante - prev_net_time
       if dt <= 0 then dt = INTERVAL end
       local d_rx, d_tx = rx_sum - prev_rx, tx_sum - prev_tx
       if d_rx < 0 then d_rx = 0 end
@@ -381,7 +383,7 @@ return function(s, opts)
       down_rate = d_rx / dt
       up_rate   = d_tx / dt
     end
-    prev_rx, prev_tx, prev_net_time = rx_sum, tx_sum, now
+    prev_rx, prev_tx, prev_net_time = rx_sum, tx_sum, instante
     mod_net.set_big("↓", format.rate(down_rate, "compact"), "/s")
     mod_net.set_cell(1, format.rate(down_rate, "compact"))
     mod_net.set_cell(2, format.rate(up_rate, "compact"))
