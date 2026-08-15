@@ -3,6 +3,7 @@ local M = {}
 local DIAS = { "DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO" }
 local MESES = { "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ" }
 local XP_POR_NIVEL = 250
+M.XP_POR_NIVEL = XP_POR_NIVEL
 local PATENTES = { "NOVATO", "INICIADO", "OPERADOR", "VETERANO", "ELITE", "MESTRE", "LENDA" }
 
 function M.nivel(xp)

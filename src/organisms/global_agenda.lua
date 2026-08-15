@@ -148,13 +148,11 @@ end
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO II — DA ECONOMIA DO JOGO (XP, níveis, moedas)
 -- ══════════════════════════════════════════════════════════════════════════
-local XP_PER_LEVEL = 250
-local RANKS = { "NOVATO", "INICIADO", "OPERADOR", "VETERANO", "ELITE", "MESTRE", "LENDA" }
-
-local function level_of(xp) return math.floor(xp / XP_PER_LEVEL) + 1 end
-local function level_progress(xp) return (xp % XP_PER_LEVEL) / XP_PER_LEVEL end
-local function rank_of(xp) return RANKS[math.min(level_of(xp), #RANKS)] end
-local function coins() return math.max(0, math.floor(state.xp) - math.floor(state.spent)) end
+local XP_PER_LEVEL = agenda_rules.XP_POR_NIVEL
+local level_of = agenda_rules.nivel
+local level_progress = agenda_rules.progresso_do_nivel
+local rank_of = agenda_rules.patente
+local function coins() return agenda_rules.moedas(state.xp, state.spent) end
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO III — DO CALENDÁRIO EM LÍNGUA PORTUGUESA (sem depender do locale)
