@@ -131,6 +131,38 @@ return function(s, opts)
   )
   list._preserve_colors = true
 
+  -- ── A FITA ESQUERDA: GUIA DE LEIAUTES + ABAS + CONCHA DE GOVERNO ──────────
+  -- Decreto do operador: «o menu de acções dos desktops na GLOBAL AGENDA» e «o widget
+  -- de layout das áreas de trabalho ANTES dos widgets de área de trabalho». Compõe-se,
+  -- pois, a mesma fita da barra rasa, em corpo pleno: o guia abre-a (aresta esquerda
+  -- plana, ponta á dextra), as abas seguem-se e a concha remata.
+  -- A LEI DA TESSELAÇÃO é a mesma que o control_center demonstra, em dous lances:
+  --   (1) SOBREPOSIÇÃO — cada membro recúa a ponta do anterior (−TIP para as abas;
+  --       −(TIP+2) para a concha, que recebe a ponta da última aba sob o seu chanfro);
+  --   (2) ORDEM DE PINTURA INVERTIDA — a lista de collocações reverte-se, donde o
+  --       membro mais á ESQUERDA pinta por ÚLTIMO (logo, por CIMA). Sem isto, a aresta
+  --       plana do vizinho cobriria a ponta e ver-se-iam rectângulos costurados.
+  local layout_lead = require("src.organisms.layout_list")(s, {
+    height = TAB_H, tip = TIP, icon_size = ICON_SZ,
+  })
+  local tagctl = require("src.organisms.tag_controls")(s, { height = TAB_H })
+
+  local left_row = wibox.layout.fixed.horizontal()
+  left_row.spacing = 0
+  left_row:add(layout_lead)
+  left_row:add(wibox.widget { list,   left = -dpi(TIP),     widget = wibox.container.margin })
+  left_row:add(wibox.widget { tagctl, left = -dpi(TIP + 2), widget = wibox.container.margin })
+  do
+    local native_layout = left_row.layout
+    function left_row:layout(ctx, width, height)
+      local res = native_layout(self, ctx, width, height)
+      for i = 1, math.floor(#res / 2) do
+        res[i], res[#res - i + 1] = res[#res - i + 1], res[i]
+      end
+      return res
+    end
+  end
+
   -- ── O WORDMARK (Xirod) ao centro ──────────────────────────────────────────
   local wordmark = wibox.widget {
     text   = "RADICAL // GAME MODE",
@@ -208,7 +240,7 @@ return function(s, opts)
   bar:setup {
     {
       {
-        vcenter(list),
+        vcenter(left_row),
         vcenter(wordmark_fg),
         right, -- CRUA no slot (vide o escólio da fita direita, supra)
         expand = "inside",
