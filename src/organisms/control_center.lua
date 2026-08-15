@@ -27,14 +27,13 @@
 --     opts.right_widget = power                        -> o botão do poder, ao extremo direito
 --     opts.system_cols  = { {painel,...}, {painel,...} } -> dashboard SYSTEM  (listas-de-colunas)
 --     opts.network_cols = { {painel,...}, {painel,...} } -> dashboard NETWORK (listas-de-colunas)
---     opts.time_cols    = { {painel,...}, {painel,...} } -> dashboard TIME    (listas-de-colunas)
 --
 -- POSTULADO DO TOGGLE: tocar num lozango abre/fecha o popup do respectivo grupo; e, por
 -- invariante, apenas um permanece aberto de cada vez (abrir um encerra os demais). CPU/MEM/
--- GPU -> SYSTEM, NET -> NETWORK, a pílula da DATA -> TIME, VOL -> emitte "volume_controller::
--- toggle" (o controlador de volume, que já preexiste). O toggle acende, outrossim, o segmento
--- do grupo aberto (:set_active) — reflexo de estado que o kit exhibe. O toggle exporta-se em
--- `s.dashboard_toggle`, para que a MonitorBar o consulte preguiçosamente em tempo de execução.
+-- GPU -> SYSTEM, NET -> NETWORK, VOL -> emitte "volume_controller::toggle" (o controlador
+-- de volume, que já preexiste). O dashboard TIME foi extincto com a pílula da data, que
+-- era a sua única porta. O toggle exporta-se em `s.dashboard_toggle`, para que os lozangos
+-- de telemetria o consultem preguiçosamente em tempo de execução.
 --
 -- Preceito inviolável de Braga Us: a sondagem é SEMPRE assíncrona (awful.spawn.easy_async_
 -- with_shell) num único gears.timer (2s, call_now). JÁMAIS io.popen/os.execute/sync — pois
@@ -300,11 +299,11 @@ return function(s, opts)
     end
   end
 
-  -- Collocações (kit `.popup`). TODAS ancoram ora ao FUNDO, pois é ao fundo que a barra
-  -- assenta e é d'ella que os painéis nascem: SYSTEM/NETWORK sobem do meio, e TIME sobe do
-  -- canto inferior-direito, SOBRE a pílula da data que o abre (outr'ora descia do canto
-  -- superior-direito, quando a barra coroava o écran). A folga mede-se da orla do écran,
-  -- donde se lhe somma a altura da barra. — Braga Us.
+  -- Collocações (kit `.popup`). AMBAS ancoram ao FUNDO, pois é ao fundo que a barra assenta
+  -- e é d'ella que os painéis nascem: SYSTEM e NETWORK sobem do meio. (O TIME, que subia do
+  -- canto inferior-direito SOBRE a pílula da data, extinguiu-se com ella: retirada a porta,
+  -- nenhum toque o abriria, e um popup inalcançável não é senão despesa de memória.) A folga
+  -- mede-se da orla do écran, donde se lhe somma a altura da barra. — Braga Us.
   local BAR_CLEAR = dpi(mt.topbar_h)
   local dash_system  = make_dashboard(opts.system_cols, function(c)
     awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
@@ -312,14 +311,10 @@ return function(s, opts)
   local dash_network = make_dashboard(opts.network_cols, function(c)
     awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
   end)
-  local dash_time    = make_dashboard(opts.time_cols, function(c)
-    awful.placement.bottom_right(c, { margins = { bottom = BAR_CLEAR + dpi(8), right = dpi(8) } })
-  end)
 
   local dashboards = {
     system  = dash_system,
     network = dash_network,
-    time    = dash_time,
   }
   s._cc_dashboards = dashboards
 
@@ -327,12 +322,11 @@ return function(s, opts)
   local panel_groups = {
     system  = flatten_columns(opts.system_cols),
     network = flatten_columns(opts.network_cols),
-    time    = flatten_columns(opts.time_cols),
   }
   -- Funcção de Braga Us que accende (on=true) ou apaga (on=false) a sondagem de todos os
   -- painéis de um grupo. Domínio: (name) o nome do grupo; (on) o booleano do desígnio.
   -- Contra-domínio: nenhum (acção por efeito collateral). Os painéis desprovidos de
-  -- :start_sampling/:stop_sampling (v.g. calendar, world_clocks, apps) são preteridos.
+  -- :start_sampling/:stop_sampling (v.g. o rol de programmas) são preteridos.
   local function set_group_sampling(name, on)
     local list = panel_groups[name]
     if not list then return end
