@@ -99,17 +99,7 @@ local today = agenda_rules.hoje
 
 local state
 local function fresh_state()
-  return {
-    _schema     = 1,
-    day         = today(),
-    xp          = 0,     -- XP acumulado de toda a campanha
-    spent       = 0,     -- moedas ⬡ já gastas na Loja
-    quests_done = {},    -- [id] = true (as missões de HOJE)
-    alarm_fired = {},    -- [id] = true (alarmes já soados HOJE)
-    alarms_on   = {},    -- [id] = false para desarmar (omisso = armado)
-    habits      = {},    -- [data]["id"] = true
-    owned       = {},    -- [nome da recompensa] = true
-  }
+  return agenda_store.novo_estado(today())
 end
 
 local function load_state()

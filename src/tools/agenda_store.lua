@@ -3,6 +3,14 @@ local ficheiro_atomico = require("src.tools.atomic_file")
 
 local M = {}
 
+function M.novo_estado(dia)
+  return {
+    _schema = 1, day = dia, xp = 0, spent = 0,
+    quests_done = {}, alarm_fired = {}, alarms_on = {},
+    habits = {}, owned = {},
+  }
+end
+
 local function carregar_tabela(caminho)
   local trecho = loadfile(caminho, "t", {})
   if not trecho then return nil end
