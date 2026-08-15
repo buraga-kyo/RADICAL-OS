@@ -171,8 +171,10 @@ return function(s)
 
   local CW = dpi(430)           -- largura de toda carta do baralho
   local refreshers = {}         -- as funcções de refresco, uma por carta
+  local invalidar_estampas
   local function refresh_all()
     for _, fn in ipairs(refreshers) do fn() end
+    if invalidar_estampas then invalidar_estampas() end
   end
 
   -- Declarações antecipadas do baralho (as cartas consultam o foco).
@@ -1050,6 +1052,9 @@ return function(s)
     local sb = scale_box(card)
     boxes[i] = sb
     deck_layout:add_at(sb, { x = W / 2, y = H + dpi(100) }) -- nascem sob o rodapé
+  end
+  invalidar_estampas = function()
+    for _, caixa in ipairs(boxes) do caixa:invalidate_snapshot() end
   end
 
   local pos, target = 1, 1
