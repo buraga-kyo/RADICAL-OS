@@ -2,8 +2,10 @@
 --   TRACTADO SOBRE A PÍLULA DO ARRANJO DO TECLADO (VIOLET HUD)
 --   Da penna do professor Braga Us, geómetra desta Casa.
 --
---   Considere-se uma pílula partilhada — a effígie de um teclado ladeada do
---   código do arranjo (v.g. «br», «us») ora vigente. O antigo apparato de
+--   Considere-se uma pílula partilhada — o PENDÃO NACIONAL do arranjo ladeado do
+--   seu código (v.g. «br», «us») ora vigente. (Até hoje a effígie era um teclado
+--   do catálogo Material, cujas dezesseis teclinhas se empastavam n'um borrão á
+--   medida da fita rasa; vide o capítulo do pendão, adiante.) O antigo apparato de
 --   popup embutido, o caçador-de-rato (mousegrabber) e o realce por-item foram
 --   transladados para src/organisms/kb_menu.lua; esta folha detém SÓMENTE o
 --   estado do arranjo. O eminente Braga Us extirpou tanto a lista fixa quanto o
@@ -21,10 +23,17 @@
 -- ══════════════════════════════════════════════════════════════════════════
 
 local awful = require("awful")
+local wibox = require("wibox")
 local dpi   = require("beautiful").xresources.apply_dpi
 local p     = require("src.theme.palette")
 local mt    = require("src.theme.metrics")
 local pill  = require("src.molecules.pill")
+local flag  = require("src.atoms.flag")
+
+-- Dos arranjos a que o átomo do pendão sabe corresponder bandeira. Fóra d'estes, o átomo
+-- recahe nas listras dos Estados Unidos — o que seria mentira pintada; d'onde, para código
+-- estranho a este rol, o pendão se recolhe e sobrevive sómente a sigla. — Braga Us.
+local FLAGGED = { br = true, fr = true, jp = true, us = true }
 
 -- Dos arranjos configurados. `user_vars` é global sanccionado, presente pela ordem
 -- de carga; lê-se com prudência, provendo-se um refúgio seguro caso venha a faltar.
@@ -98,15 +107,47 @@ end
 return function(s)
   ensure_wired()
 
+  -- ── DO PENDÃO EM LOGAR DO GLYPHO (decreto do operador: «melhore a visualização») ──
+  -- O emblema era o glypho «keyboard» do catálogo Material: uma moldura com DEZESSEIS
+  -- teclinhas dentro. A treze pixels cada tecla mede menos de um pixel, e o conjuncto
+  -- degenera n'um borrão alaranjado — figura que nada informa e sómente suja a fita.
+  -- Toma-lhe o logar o PENDÃO NACIONAL do arranjo (átomo `flag`, pintado em Cairo por
+  -- fracções da caixa, e por isso nítido em qualquer medida): duas ou tres manchas de côr
+  -- que o olho reconhece de relance, e que dizem o arranjo antes mesmo de se ler a sigla.
+  -- O pendão veste margem PRÓPRIA e a cápsula corre com intervallo ZERO: assim, recolhido
+  -- o pano (arranjo sem bandeira), não fica vão órphão antes da sigla — que o layout
+  -- `fixed` sommaria o seu espaçamento ainda que o membro medisse zero.
+  local pendao = flag {
+    country = (current_layout and FLAGGED[current_layout]) and current_layout or "us",
+    width   = dpi(mt.kb_flag_w),
+    height  = dpi(mt.kb_flag_h),
+  }
+  local pendao_wrap = wibox.widget {
+    pendao,
+    right   = dpi(mt.seg_gap),
+    visible = (current_layout ~= nil and FLAGGED[current_layout]) or false,
+    widget  = wibox.container.margin,
+  }
+
   local kb = pill {
-    icon        = "keyboard",
-    icon_color  = p.launcher_ring_on,      -- laranja da borda das janelas (a pedido)
-    icon_size   = dpi(mt.topbar_icon),
+    lead        = pendao_wrap,             -- o pendão toma o logar do antigo glypho
+    spacing     = 0,                       -- o intervallo vive na margem do pendão (vide supra)
     text        = current_layout or "",
     text_role   = "fill_kb",
     chrome      = false,                   -- sem casca própria: a fita de chevron a veste (clique no seg)
-    fg          = p.launcher_ring_on,
+    fg          = p.launcher_ring_on,      -- laranja da borda das janelas (a pedido)
   }
+
+  -- Envolve-se o `:set_text` da cápsula — que a funcção `refresh` invoca a cada mudança de
+  -- arranjo — para que, além da sigla, se troque o pendão. Conhecido o código, hasteia-se a
+  -- sua bandeira; estranho ao rol, recolhe-se o pano e fica a sigla só.
+  local set_code = kb.set_text
+  function kb:set_text(code)
+    set_code(self, code)
+    local known = (code ~= nil and FLAGGED[code]) or false
+    pendao_wrap.visible = known
+    if known then pendao:set_country(code) end
+  end
 
   pills[#pills + 1] = kb
   if current_layout then kb:set_text(current_layout) end
