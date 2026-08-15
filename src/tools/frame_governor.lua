@@ -6,6 +6,7 @@ function M.novo(opcoes)
   local limite_alto = tonumber(opcoes.limite_alto) or 1.5
   local limite_baixo = tonumber(opcoes.limite_baixo) or 1.15
   local modo, amostras, ruins, boas = 1, {}, 0, 0
+  local ultimo_p95, janelas = 0, 0
   local mudou = opcoes.ao_mudar
 
   local api = {}
@@ -15,6 +16,7 @@ function M.novo(opcoes)
     if #amostras < janela then return modo end
     table.sort(amostras)
     local p95 = amostras[math.ceil(#amostras * 0.95)]
+    ultimo_p95, janelas = p95, janelas + 1
     amostras = {}
     ruins = p95 > limite_alto and ruins + 1 or 0
     boas = p95 < limite_baixo and boas + 1 or 0
@@ -26,6 +28,9 @@ function M.novo(opcoes)
   end
 
   function api:modo() return modo end
+  function api:retrato()
+    return { modo = modo, p95 = ultimo_p95, janelas = janelas }
+  end
   return api
 end
 
