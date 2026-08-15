@@ -85,6 +85,7 @@ local GIF_SIGNATURE = cache_manifest.assinatura(GIF_PATH, GIF_STRIDE)
 -- leiaute das cartas, donde 165 chamadas seriam trabalho sem ganho perceptível.
 local GM = (user_vars and user_vars.game_mode) or {}
 local DECK_FPS_MODES = GM.deck_fps_modes or { tonumber(GM.deck_fps) or 60, 45, 30 }
+local GIF_RATE_MODES = GM.gif_rate_modes or { 1, 1.5, 0 }
 local DECK_FPS = math.max(20, tonumber(DECK_FPS_MODES[1]) or 60)
 local DECK_DT = 1 / DECK_FPS
 local DECK_DURATION = math.max(0.05,
@@ -295,12 +296,15 @@ return function(s)
   local overlay, anim_timer -- véu e animação, definidos nos capítulos seguintes
 
   local function gif_start()
+    local factor = tonumber(GIF_RATE_MODES[modo_de_qualidade]) or 1
+    if factor <= 0 then return end
     if gif_timer then
+      gif_timer.timeout = GIF_INTERVAL * factor
       if not gif_timer.started then gif_timer:start() end
       return
     end
     gif_timer = gears.timer {
-      timeout   = GIF_INTERVAL,
+      timeout   = GIF_INTERVAL * factor,
       autostart = true,
       callback  = function()
         if #gif_surfaces == 0 then return end
@@ -1128,6 +1132,7 @@ return function(s)
   end
 
   local inicio_da_animacao, posicao_inicial, ultimo_quadro
+  local deck_dt_atual = DECK_DT
   local function animate()
     inicio_da_animacao = GLib.get_monotonic_time()
     ultimo_quadro = inicio_da_animacao
@@ -1137,7 +1142,15 @@ return function(s)
       timeout  = DECK_DT,
       callback = function()
         local agora = GLib.get_monotonic_time()
-        governador:observar((agora - ultimo_quadro) / 1e6, DECK_DT)
+        local modo_anterior = modo_de_qualidade
+        governador:observar((agora - ultimo_quadro) / 1e6, deck_dt_atual)
+        if modo_de_qualidade ~= modo_anterior then
+          local fps = tonumber(DECK_FPS_MODES[modo_de_qualidade]) or DECK_FPS
+          deck_dt_atual = 1 / math.max(20, fps)
+          anim_timer.timeout = deck_dt_atual
+          gif_stop()
+          gif_start()
+        end
         ultimo_quadro = agora
         local fraccao = (agora - inicio_da_animacao)
           / (DECK_DURATION * 1e6)
