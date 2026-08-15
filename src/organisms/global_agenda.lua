@@ -1290,7 +1290,7 @@ return function(s)
 
   -- O DESPERTADOR (30 s, SEMPRE vivo — alarme sôa em qualquer tag). Também
   -- vigia o virar do dia, para que as missões renasçam à meia-noite.
-  gears.timer {
+  local alarm_timer = gears.timer {
     timeout   = 30,
     autostart = true,
     callback  = function()
@@ -1323,13 +1323,15 @@ return function(s)
     if on then show() else hide() end
   end
 
-  tag.connect_signal("property::selected", function(t)
+  local function ao_seleccionar_tag(t)
     if t.screen == s then sync_visibility() end
-  end)
+  end
+  tag.connect_signal("property::selected", ao_seleccionar_tag)
   -- O rename também conta (a tag pode ser rebaptizada pelo tag_menu).
-  tag.connect_signal("property::name", function(t)
+  local function ao_renomear_tag(t)
     if t.screen == s then sync_visibility() end
-  end)
+  end
+  tag.connect_signal("property::name", ao_renomear_tag)
 
   -- Ao arranque, as tags já nasceram eleitas ANTES d'este manuscripto: espia-se
   -- uma vez, deferido, para que o resto da composição assente primeiro.
@@ -1348,7 +1350,7 @@ return function(s)
   -- GUARDAS: (a) delayed_call, contra a reentrância do manage; (b) o signal
   -- torna a disparar para a tag-refúgio, cujo nome difere -> retorna cedo;
   -- (c) clientes sticky ficam (moram em toda tag por natureza, retagar é vão).
-  tag.connect_signal("tagged", function(t, c)
+  local function ao_receber_cliente(t, c)
     if t.screen ~= s or t.name ~= TAG_NAME then return end
     if c.sticky then return end
     gears.timer.delayed_call(function()
@@ -1370,7 +1372,8 @@ return function(s)
       c:move_to_tag(refuge)
       if t.selected then refuge:view_only() end
     end)
-  end)
+  end
+  tag.connect_signal("tagged", ao_receber_cliente)
 
   return {
     overlay = overlay,
