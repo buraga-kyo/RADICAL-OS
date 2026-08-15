@@ -52,6 +52,7 @@ local beautiful = require("beautiful")
 local dpi       = beautiful.xresources.apply_dpi
 local lgi       = require("lgi")
 local cairo     = lgi.cairo
+local GLib      = lgi.GLib
 
 local p         = require("src.theme.palette")
 local ft        = require("src.theme.typography")
@@ -79,9 +80,8 @@ local FRAMES_DIR = _cache .. "/awesome/agenda_bg_v1/"
 -- leiaute das cartas, donde 165 chamadas seriam trabalho sem ganho perceptível.
 local DECK_FPS = math.max(20, tonumber(user_vars.game_mode and user_vars.game_mode.deck_fps) or 60)
 local DECK_DT = 1 / DECK_FPS
--- A pressa do tween (decaimento exponencial por segundo): 30 assenta em ~100ms
--- — vivo á roda, sem borracha. Token game_mode.deck_snap.
-local DECK_SNAP = tonumber(user_vars.game_mode and user_vars.game_mode.deck_snap) or 30
+local DECK_DURATION = math.max(0.05,
+  tonumber(user_vars.game_mode and user_vars.game_mode.deck_duration) or 0.12)
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO I — DO ESTADO PERSISTENTE (o pergaminho mutável)
@@ -1152,18 +1152,22 @@ return function(s)
     end
   end
 
-  -- A animação: aproximação exponencial (o mesmo temperamento do lançador),
-  -- á taxa do monitor e com a pressa de DECK_SNAP (vide os tokens, supra).
-  local ALPHA = 1 - math.exp(-DECK_SNAP * DECK_DT)
+  local inicio_da_animacao, posicao_inicial
   local function animate()
+    inicio_da_animacao = GLib.get_monotonic_time()
+    posicao_inicial = pos
     if anim_timer and anim_timer.started then return end
     anim_timer = anim_timer or gears.timer {
       timeout  = DECK_DT,
       callback = function()
-        pos = pos + (target - pos) * ALPHA
-        if math.abs(target - pos) < 0.002 then
+        local fraccao = (GLib.get_monotonic_time() - inicio_da_animacao)
+          / (DECK_DURATION * 1e6)
+        if fraccao >= 1 then
           pos = target
           anim_timer:stop()
+        else
+          local curva = 1 - (1 - fraccao) ^ 3
+          pos = posicao_inicial + (target - posicao_inicial) * curva
         end
         apply_positions()
       end,
