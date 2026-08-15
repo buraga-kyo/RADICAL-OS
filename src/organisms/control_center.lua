@@ -23,7 +23,7 @@
 --     opts.left_lead    = layout_box                 -> o guia de leiautes, ANTES das abas
 --     opts.left_widgets = { taglist, tag_controls }  -> a secção esquerda (tagctl encaixa -tuck)
 --     opts.left_chips   = monitor_chips              -> os lozangos de telemetria, APÓS a concha
---     opts.right_extra  = { systray, kblayout }       -> apostos entre o relógio e o poder
+--     opts.right_kb     = kblayout                   -> o arranjo do teclado, antes do poder
 --     opts.right_widget = power                        -> o botão do poder, ao extremo direito
 --     opts.system_cols  = { {painel,...}, {painel,...} } -> dashboard SYSTEM  (listas-de-colunas)
 --     opts.network_cols = { {painel,...}, {painel,...} } -> dashboard NETWORK (listas-de-colunas)
@@ -185,7 +185,7 @@ return function(s, opts)
   }
 
   -- DIREITA (.rightc): FITA DE CHEVRONS espelhada (aponta à esquerda) — mesmo powerline roxo do DS.
-  -- Ordem esq→dir [relógio, data, systray, kb, poder]; a sobreposição -tip encaixa a ponta esquerda
+  -- Ordem esq→dir [data, kb, poder]; a sobreposição -tip encaixa a ponta esquerda
   -- de cada seg no socket do vizinho; o poder (extremo direito) é o terminus convexo. Cliques ficam
   -- nos segs (data→TIME e acende via refresh_active; kb→toggle; poder→powermenu).
   local rtip = dpi(mt.powerline_tip)
@@ -196,28 +196,16 @@ return function(s, opts)
   local right_section = wibox.layout.fixed.horizontal()
   right_section.spacing = -rtip
   right_section:add(date_seg)
-  -- EMENDA DO BOTÃO DO PODER DESALINHADO (Braga Us). A bandeja era o 1º seg da fita e, faltando
-  -- app de bandeja, occultava-se por `visible=false`. Ora: o `fixed` mede o widget
-  -- invisível a ZERO mas CONTINUA a sommar o espaçamento — e o espaçamento desta fita
-  -- é NEGATIVO (−powerline_tip). Donde, sem bandeja, a fita inteira se deslocava T pixels
-  -- (o poder afastava-se da borda direita: o «icone de desligar desalinhado quando não
-  -- tem apps em segundo plano»). Cura: em logar de occultar, RETIRA-SE o seg da fila
-  -- (e reinsere-se ao registar-se a primeira entrada) — nenhum espaçamento órphão. Q.E.D.
-  if opts.right_extra and opts.right_extra[1] then
-    local tray_seg = chevron_seg { content = opts.right_extra[1], hover = false }
-    local tray_in  = false
-    local function upd_tray()
-      local want = (awesome.systray() or 0) > 0
-      if want == tray_in then return end
-      tray_in = want
-      if want then right_section:insert(1, tray_seg) else right_section:remove(1) end
-    end
-    upd_tray()                                             -- estado inicial (0 no boot → fóra da fila)
-    awesome.connect_signal("systray::update", upd_tray)
-  end
-  if opts.right_extra and opts.right_extra[2] then
+  -- DA EXTINCÇÃO DA BANDEJA (decreto do operador: «retirar o widget de apps de segundo
+  -- plano»). A bandeja do systema — o seg que ostentava os ícones depositados pelos
+  -- programmas residentes — sáe da fita por inteiro, e com ella o seu enxerto condicional
+  -- (aquelle que a inseria e retirava da fila conforme o número de entradas, para que o
+  -- espaçamento negativo da fita não deixasse órphão o vão de um widget invisível). Não
+  -- havendo mais peça intermittente na fita da direita, o poder toca a orla por
+  -- construcção, e não por emenda. — Braga Us.
+  if opts.right_kb then
     right_section:add(chevron_seg {                                                   -- kblayout
-      content = opts.right_extra[2], on_click = function() awesome.emit_signal("kblayout::toggle") end,
+      content = opts.right_kb, on_click = function() awesome.emit_signal("kblayout::toggle") end,
     })
   end
   if opts.right_widget then

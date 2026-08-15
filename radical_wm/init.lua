@@ -155,7 +155,8 @@ awful.screen.connect_for_each_screen(
     -- ----- BARRA SUPERIOR ----- (a coroa do écran: taglist, controlos de tag, bandeja, teclado, poder)
     -- A antiga radical_bar (ilha-esquerda de segmentos powerline) foi retirada do boot: a barra
     -- unifica-se agora n'UMA só wibar rasa, cuja senhoria compete ao control_center. A tagctl já
-    -- inscreve por si o invariante _preserve_colors; a systray e o kblayout tomam a secção direita.
+    -- inscreve por si o invariante _preserve_colors; o kblayout toma a secção direita (a bandeja
+    -- do systema sahiu por decreto do operador — não mais se exhibem apps de segundo plano).
     -- O GUIA DE DISPOSIÇÕES (layoutbox) volta ao serviço, ora ao CANTO SUPERIOR-ESQUERDO,
     -- ANTES das abas de área de trabalho (decreto do operador). Vai por opts.left_lead.
     s.layout_box   = require("src.organisms.layout_list")(s)
@@ -164,7 +165,6 @@ awful.screen.connect_for_each_screen(
     -- rodapé. Só rótulos; acendem-se ao attingir-se o limiar de user_vars.telemetry.
     s.monitor_chips = require("src.organisms.monitor_chips")(s)
     s.powerbutton  = require("src.molecules.power")()
-    s.systray      = require("src.organisms.systray")(s)
     s.kblayout     = require("src.molecules.kblayout")(s)
 
     -- ----- PAINÉIS (por columnas — residem DENTRO dos dashboards ao-clique) -----
@@ -216,7 +216,7 @@ awful.screen.connect_for_each_screen(
       left_widgets  = { s.taglist, s.tag_controls },   -- secção esquerda da wibar (a tagctl encaixa -22)
       left_chips    = s.monitor_chips,                 -- a fita de telemetria, APÓS a concha
       center_widget = s.tasklist,                      -- CENTRO: a fita de programmas abertos (tasklist)
-      right_extra   = { s.systray, s.kblayout },       -- bandeja + teclado, entre o relógio e o poder
+      right_kb      = s.kblayout,                      -- o arranjo do teclado, antes do poder
       right_widget  = s.powerbutton,                   -- o botão do poder, ao extremo direito
       system_cols  = { { s.info_panel, s.usage_panel }, { s.system_graph_panel, s.process_panel } },
       network_cols = { { s.net_graph_panel, s.ip_panel, s.protocols_donut }, { s.connections_panel, s.apps_panel, s.downloads_panel } },
