@@ -59,6 +59,7 @@ local ft        = require("src.theme.typography")
 local txt       = require("src.atoms.txt")
 local shapes    = require("src.tools.shapes")
 local scale_box = require("src.molecules.scale_box")
+local agenda_store = require("src.tools.agenda_store")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -110,6 +111,7 @@ end
 local state
 local function fresh_state()
   return {
+    _schema     = 1,
     day         = today(),
     xp          = 0,     -- XP acumulado de toda a campanha
     spent       = 0,     -- moedas ⬡ já gastas na Loja
@@ -122,19 +124,7 @@ local function fresh_state()
 end
 
 local function load_state()
-  local chunk = loadfile(STATE_PATH)
-  if chunk then
-    local ok, t = pcall(chunk)
-    if ok and type(t) == "table" then
-      state = t
-      -- Provêem-se as chaves que faltem (estado de versão anterior).
-      for k, v in pairs(fresh_state()) do
-        if state[k] == nil then state[k] = v end
-      end
-      return
-    end
-  end
-  state = fresh_state()
+  state = agenda_store.carregar(STATE_PATH, fresh_state())
 end
 
 -- Gravação DEBOUNCED: muitas mutações n'um só lance (v.g. série de cliques)
@@ -145,12 +135,7 @@ local function save_state()
   save_pending = true
   gears.timer.delayed_call(function()
     save_pending = false
-    local f = io.open(STATE_PATH, "w")
-    if not f then return end
-    f:write("-- Estado runtime da GLOBAL AGENDA — ESCRIPTO PELO ORGANISMO, não editar à mão.\n")
-    f:write("-- (missões/hábitos do dia, XP, moedas, alarmes; vide global_agenda.lua)\n")
-    f:write("return " .. ser(state, "") .. "\n")
-    f:close()
+    agenda_store.salvar(STATE_PATH, state)
   end)
 end
 
