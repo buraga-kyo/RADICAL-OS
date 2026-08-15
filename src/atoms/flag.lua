@@ -28,6 +28,7 @@
 --   local flag = require("src.atoms.flag")
 --   local w = flag{ country = "br" }   -- "br" | "fr" | "jp" | <alhures = us>
 --   w:set_country("jp")                -- recoloração facultativa in loco
+--   local pequeno = flag{ country = "us", width = dpi(16), height = dpi(11) }  -- na fita rasa
 --
 -- Depende sómente de beautiful/gears/wibox (camada de átomos; sem palette — os
 -- pigmentos do pendão são CONTEÚDO nacional, vide a ilha isenta de palette abaixo).
@@ -37,15 +38,22 @@ local gears = require("gears")
 local dpi   = require("beautiful").xresources.apply_dpi
 
 -- Funcção `flag` — o pintor do pendão, demonstrado por Braga Us.
--- DOMÍNIO: táboa `args` com o campo `country` ("br", omisso => "br").
--- CONTRA-DOMÍNIO: um widget de dimensão fixa dpi(24) x dpi(16) que se sabe ajustar
---   (:fit) e desenhar (:draw), e que aceita recoloração (:set_country).
+-- DOMÍNIO: táboa `args` com o campo `country` ("br", omisso => "br") e, facultativos,
+--   `width` e `height` — a medida do pendão em pixels de dispositivo (o chamador já lhes
+--   applica o dpi, como é uso n'esta Casa). Omittidos, valem os dpi(24) x dpi(16) de
+--   outr'ora, donde nenhum consumidor pregresso se altera.
+-- CONTRA-DOMÍNIO: um widget de dimensão fixa que se sabe ajustar (:fit) e desenhar
+--   (:draw), e que aceita recoloração (:set_country).
+-- FACTO NOTÁVEL: toda a pintura se exprime em fracções de (w, h) — nenhuma medida
+--   absoluta se lhe interpõe —, donde a figura é fiel a si mesma em qualquer grandeza.
+--   É por isso que basta variar o par para vestir tanto o painel largo quanto a fita
+--   rasa da barra, onde dezesseis por onze é quanto os dezoito pixels comportam.
 local function flag(args)
   args = args or {}
   local country = args.country or "br"
 
-  local width  = dpi(24)
-  local height = dpi(16)
+  local width  = args.width  or dpi(24)
+  local height = args.height or dpi(16)
 
   local widget = wibox.widget.base.make_widget()
 
