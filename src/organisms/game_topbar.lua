@@ -32,11 +32,13 @@ local shapes       = require("src.tools.shapes")
 local chevron_seg  = require("src.molecules.chevron_seg")
 local list_buttons = require("src.tools.list_buttons")
 local Icon         = require("src.tools.icons")
+local tag_icon     = require("src.tools.tag_icons")   -- táboa única nome-da-tag -> glypho
 
 local GM    = (user_vars and user_vars.game_mode) or {}
 local BAR_H = dpi(tonumber(GM.topbar_h) or 48)
 local TAB_H = BAR_H - dpi(8)
 local TIP   = 14 -- px crus (chevron_seg applica dpi); proporcional á aba alta
+local ICON_SZ = dpi(20) -- íco da aba: metade da aba de 40, á maneira do poder
 
 -- o horizonte do poente (a mesma quaterna da tag_tab eleita / dos lozangos)
 local HORIZON_ON  = { stops = { { 0, p.data4 },      { 1, p.data3 } } }
@@ -47,17 +49,35 @@ return function(s, opts)
   local geo = s.geometry
 
   -- ── AS ABAS GRANDES (pool por tag, chaves fracas) ─────────────────────────
+  -- DO RÓTULO DA ABA (decreto do operador): «só o nome da área de trabalho com o
+  -- ícone, sem o // e o número». Sahiu, pois, o «%02d // » que precedia o nome, e
+  -- em seu logar entra o ÍCO da área — o mesmo glypho que a fita rasa lhe dá, pela
+  -- táboa única de src/tools/tag_icons.lua. O íco recolora-se com o estado, como o
+  -- texto: claro (glow_ice) em repouso, ESCURO (v975) sobre o horizonte da eleita.
   local tabs = setmetatable({}, { __mode = "k" })
   local function tab_for(t)
     local e = tabs[t]
     if not e then
+      local ico = wibox.widget {
+        resize        = true,
+        forced_width  = ICON_SZ,
+        forced_height = ICON_SZ,
+        valign        = "center",
+        halign        = "center",
+        widget        = wibox.widget.imagebox,
+      }
       local tb = wibox.widget {
         text   = "",
-        font   = ft.game_tag,
+        font   = ft.game_tag,   -- Xirod (vide typography: desvio deliberado do DS §4)
         valign = "center",
         widget = wibox.widget.textbox,
       }
-      local fg_wrap = wibox.widget { tb, fg = p.glow_ice, widget = wibox.container.background }
+      local row = wibox.widget {
+        ico, tb,
+        spacing = dpi(8),
+        layout  = wibox.layout.fixed.horizontal,
+      }
+      local fg_wrap = wibox.widget { row, fg = p.glow_ice, widget = wibox.container.background }
       local seg = chevron_seg {
         content    = fg_wrap,
         height     = TAB_H,
@@ -68,7 +88,7 @@ return function(s, opts)
         edge_off   = EDGE_REST,
         on_click   = function() t:view_only() end,
       }
-      e = { seg = seg, tb = tb, fg = fg_wrap }
+      e = { seg = seg, tb = tb, fg = fg_wrap, ico = ico }
       tabs[t] = e
     end
     return e
@@ -96,8 +116,12 @@ return function(s, opts)
       widget:set_spacing(-dpi(TIP))
       for _, t in ipairs(objects) do
         local e = tab_for(t)
-        e.tb.text = string.format("%02d // %s", t.index, string.upper(t.name or ""))
-        e.fg.fg   = t.selected and p.v975 or p.glow_ice -- inversão da tinta sobre o horizonte vivo
+        -- só o NOME (sem índice nem «//»), e o íco da área ao lado, ambos na tinta
+        -- do estado — que a superfície do íco se colhe do cache por (nome|côr).
+        local ink = t.selected and p.v975 or p.glow_ice -- inversão da tinta sobre o horizonte vivo
+        e.tb.text   = string.upper(t.name or "")
+        e.fg.fg     = ink
+        e.ico.image = Icon.surface(tag_icon(t.name), ink)
         e.seg:set_active(t.selected)
         e.seg:buttons(require("src.tools.list_buttons").create(buttons, t))
         widget:add(e.seg)
