@@ -75,9 +75,10 @@ local STATE_PATH = CONFIG_DIR .. "src/assets/global_agenda_state.lua"
 local _cache     = os.getenv("XDG_CACHE_HOME") or ((os.getenv("HOME") or "/tmp") .. "/.cache")
 local FRAMES_DIR = _cache .. "/awesome/agenda_bg_v1/"
 
--- A cadência do baralho: 60 qps bastam (o véu é o écran INTEIRO — repintá-lo a
--- 165 qps por software seria dissipação; a 60, o olho não distingue n'um deck).
-local DECK_DT    = 1 / 60
+-- A cadência do baralho segue o token do game mode (60 por defeito: o véu é o
+-- écran INTEIRO — repintá-lo a 165 qps por software seria dissipação; a 60, o
+-- olho não distingue n'um deck).
+local DECK_DT    = 1 / (tonumber(user_vars.game_mode and user_vars.game_mode.fps) or 60)
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO I — DO ESTADO PERSISTENTE (o pergaminho mutável)
@@ -248,6 +249,21 @@ return function(s)
   local gif_surfaces, gif_frame, gif_w, gif_h = {}, 1, 1024, 576
   local gif_timer, gif_load_timer
   local gif_requested = false
+  -- Um cairo.Pattern POR QUADRO, forjado UMA vez no pouso do PNG (com o filtro
+  -- NEAREST já assente): o antigo cr:get_source() engendrava um invólucro lgi
+  -- novo A CADA DESENHO do écran inteiro. — Braga Us.
+  local gif_patterns = {}
+  local function pattern_of(surf)
+    local pat = cairo.Pattern.create_for_surface(surf)
+    pat:set_filter(cairo.Filter.NEAREST)
+    return pat
+  end
+  -- O PROGRESSO DA CARGA (alimenta o écran-de-carga do game_mode): done/total
+  -- por quadro decodificado; total 0 = indeterminado (o convert ainda lavra).
+  local progress_cb, gif_total, gif_done, gif_ready = nil, 0, 0, false
+  local function notify_progress(stage)
+    if progress_cb then progress_cb(gif_done, gif_total, stage) end
+  end
 
   -- O véu de legibilidade: gradiente vertical que aprofunda o nocturno sob as
   -- cartas sem apagar o neon. Memoizado por altura (uma só allocação).
@@ -269,15 +285,17 @@ return function(s)
 
   local bg_widget = wibox.widget.base.make_widget()
   function bg_widget:draw(_, cr, w, h)
-    local surf = gif_surfaces[gif_frame]
-    if surf then
+    local pat = gif_patterns[gif_frame]
+    if pat then
       -- Ampliação de COBERTURA por NEAREST: o pixel-art fica crespo e fiel, e
-      -- o blit é o mais barato que o cairo sabe fazer.
+      -- o blit é o mais barato que o cairo sabe fazer. O pattern vem PRONTO do
+      -- pouso (filtro já assente) — allocação nenhuma por desenho; o translate
+      -- sob o scale equivale ao antigo set_source_surface(surf, ox, oy).
       local sc = math.max(w / gif_w, h / gif_h)
       cr:save()
       cr:scale(sc, sc)
-      cr:set_source_surface(surf, (w / sc - gif_w) / 2, (h / sc - gif_h) / 2)
-      cr:get_source():set_filter(cairo.Filter.NEAREST)
+      cr:translate((w / sc - gif_w) / 2, (h / sc - gif_h) / 2)
+      cr:set_source(pat)
       cr:paint()
       cr:restore()
     else
@@ -318,9 +336,13 @@ return function(s)
   end
 
   -- Carga assíncrona: um quadro por tique de 1 ms (jamais se trava o laço).
+  -- Reporta o progresso por quadro — sucesso OU falha avançam o contador, de
+  -- sorte que o écran-de-carga jamais estanca n'um PNG corrompido.
   local function load_surfaces_async(paths)
     if gif_load_timer then gif_load_timer:stop() end
     local index = 1
+    gif_total, gif_done, gif_ready = #paths, 0, false
+    notify_progress("A DECODIFICAR A CIDADE")
     gif_load_timer = gears.timer {
       timeout   = 0.001,
       autostart = true,
@@ -329,15 +351,20 @@ return function(s)
           local ok, surf = pcall(gears.surface.load_uncached, paths[index])
           if ok and surf then
             gif_surfaces[#gif_surfaces + 1] = surf
+            gif_patterns[#gif_surfaces]     = pattern_of(surf)
             if #gif_surfaces == 1 then
               gif_w, gif_h = gears.surface.get_size(surf)
               gif_start()
               bg_widget:emit_signal("widget::redraw_needed")
             end
           end
+          gif_done = index
+          notify_progress("A DECODIFICAR A CIDADE")
           index = index + 1
         else
           gif_load_timer:stop(); gif_load_timer = nil
+          gif_ready = true
+          notify_progress("PRONTO")
         end
       end,
     }
@@ -362,6 +389,8 @@ return function(s)
       if cached > 0 then
         collect(cached)
       else
+        gif_total, gif_done = 0, 0 -- indeterminado: o convert ainda lavra
+        notify_progress("A EXTRAHIR OS QUADROS")
         local cmd = string.format(
           "mkdir -p %s && convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null; ls %s*.png 2>/dev/null | wc -l",
           dq, GIF_PATH, dq, dq)
@@ -373,13 +402,30 @@ return function(s)
             local ok, surf = pcall(gears.surface.load_uncached, GIF_PATH)
             if ok and surf then
               gif_surfaces = { surf }
+              gif_patterns = { pattern_of(surf) }
               gif_w, gif_h = gears.surface.get_size(surf)
               bg_widget:emit_signal("widget::redraw_needed")
             end
+            gif_ready = true -- estampa única (ou nada): não há mais o que esperar
+            notify_progress("PRONTO")
           end
         end)
       end
     end)
+  end
+
+  -- A EVICTION (chamada pelo game_mode, cache_ttl segundos após a sahida da
+  -- tag): despeja os quadros decodificados (~85 MiB a stride 1) e rearma o
+  -- pedido — o próximo show() recarrega do cache de PNGs em disco (veloz, sem
+  -- convert), por trás do écran-de-carga. JAMAIS evicta com o véu á vista.
+  local function release_frames()
+    if overlay and overlay.visible then return end
+    gif_stop()
+    if gif_load_timer then gif_load_timer:stop(); gif_load_timer = nil end
+    gif_surfaces, gif_patterns = {}, {}
+    gif_frame, gif_requested, gif_ready = 1, false, false
+    gif_total, gif_done = 0, 0
+    collectgarbage("collect") -- os invólucros lgi soltam as superfícies C já
   end
 
   -- ════════════════════════════════════════════════════════════════════════
@@ -495,7 +541,9 @@ return function(s)
       widget = wibox.container.margin,
     }
 
-    local function decoration(_, cr, w, h)
+    -- O pintor VERDADEIRO da decoração (banda, hazard, malha, scanlines,
+    -- colchetes) — corre UMA vez por medida, sobre a superfície-memo infra.
+    local function render_decoration(cr, w, h)
       cr:save()
       MIL_SHAPE(cr, w, h)
       cr:clip()
@@ -531,6 +579,23 @@ return function(s)
       cr:move_to(1, h - bk);  cr:line_to(1, h - 1);  cr:line_to(bk, h - 1);     cr:stroke()
       cr:move_to(0, MIL_CUT); cr:line_to(MIL_CUT, 0);                            cr:stroke()
       cr:move_to(w - MIL_CUT, h); cr:line_to(w, h - MIL_CUT);                    cr:stroke()
+    end
+
+    -- MEMO DA DECORAÇÃO (LEMMA DA TELA GRAVADA): o bgimage do background é
+    -- invocado a CADA pintura, e a malha hexagonal + scanlines + hazard somam
+    -- centenas de traços por carta — que o tique do GIF de fundo (16,7 qps,
+    -- écran inteiro) tornava a riscar sete vezes por quadro. Grava-se UMA vez
+    -- por medida (a medida da carta é constante: o scale_box escala por matriz
+    -- na pintura, não no layout) e d'ahi por diante só se blita. — Braga Us.
+    local memo_surf, memo_w, memo_h
+    local function decoration(_, cr, w, h)
+      if not memo_surf or memo_w ~= w or memo_h ~= h then
+        memo_surf = cairo.ImageSurface(cairo.Format.ARGB32, math.ceil(w), math.ceil(h))
+        render_decoration(cairo.Context(memo_surf), w, h)
+        memo_w, memo_h = w, h
+      end
+      cr:set_source_surface(memo_surf, 0, 0)
+      cr:paint()
     end
 
     local outer = wibox.widget {
@@ -1269,7 +1334,27 @@ return function(s)
     end)
   end)
 
-  return { overlay = overlay, show = show, hide = hide }
+  return {
+    overlay = overlay,
+    show    = show,
+    hide    = hide,
+    -- ── API do GAME MODE (vide src/organisms/game_mode.lua) ────────────────
+    -- on_progress REPETE o estado em vôo ao registrar: fecha a corrida do
+    -- arranque, em que ensure_gif dispara (delayed_call da agenda) ANTES de o
+    -- game_mode se inscrever — nenhum evento de progresso se perde.
+    on_progress = function(fn)
+      progress_cb = fn
+      if gif_requested and not gif_ready then
+        fn(gif_done, gif_total, "A DECODIFICAR A CIDADE")
+      end
+    end,
+    is_ready       = function() return gif_ready end,
+    release_frames = release_frames,
+    -- A roda sobre as superfícies do game mode (barra do topo, deck de
+    -- telemetria) também navega o baralho — o véu não recebe o evento alli.
+    deck_step = function(d) deck_set_target(target + d) end,
+    deck_home = function() deck_set_target(1) end,
+  }
 end
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
