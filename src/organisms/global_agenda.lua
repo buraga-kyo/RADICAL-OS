@@ -265,6 +265,7 @@ return function(s)
   -- O PROGRESSO DA CARGA (alimenta o écran-de-carga do game_mode): done/total
   -- por quadro decodificado; total 0 = indeterminado (o convert ainda lavra).
   local progress_cb, gif_total, gif_done, gif_ready = nil, 0, 0, false
+  local gif_presentable = false
   local function notify_progress(stage)
     if progress_cb then progress_cb(gif_done, gif_total, stage) end
   end
@@ -364,6 +365,7 @@ return function(s)
             gif_surfaces[#gif_surfaces + 1] = surf
             gif_patterns[#gif_surfaces]     = pattern_of(surf)
             if #gif_surfaces == 1 then
+              gif_presentable = true
               gif_w, gif_h = gears.surface.get_size(surf)
               gif_start()
               bg_widget:emit_signal("widget::redraw_needed")
@@ -425,10 +427,11 @@ return function(s)
             if ok and surf then
               gif_surfaces = { surf }
               gif_patterns = { pattern_of(surf) }
+              gif_presentable = true
               gif_w, gif_h = gears.surface.get_size(surf)
               bg_widget:emit_signal("widget::redraw_needed")
             end
-            gif_ready = true -- estampa única (ou nada): não há mais o que esperar
+            gif_ready, gif_presentable = true, true
             notify_progress("PRONTO")
           end
         end)
@@ -446,7 +449,7 @@ return function(s)
     gif_stop()
     if gif_load_timer then gif_load_timer:stop(); gif_load_timer = nil end
     gif_surfaces, gif_patterns = {}, {}
-    gif_frame, gif_requested, gif_ready = 1, false, false
+    gif_frame, gif_requested, gif_ready, gif_presentable = 1, false, false, false
     gif_total, gif_done = 0, 0
     collectgarbage("collect") -- os invólucros lgi soltam as superfícies C já
   end
@@ -1395,6 +1398,7 @@ return function(s)
       end
     end,
     is_ready       = function() return gif_ready end,
+    is_presentable = function() return gif_presentable end,
     release_frames = release_frames,
     -- A roda sobre as superfícies do game mode (barra do topo, deck de
     -- telemetria) também navega o baralho — o véu não recebe o evento alli.
