@@ -16,13 +16,21 @@ function M.validar(directorio, assinatura)
   local sello, total = manifesto:read("*l"), tonumber(manifesto:read("*l"))
   manifesto:close()
   if sello ~= assinatura or not total or total < 1 then return nil end
-  local presentes = 0
+  local presentes, indices = 0, {}
   local passou, iterador, estado = pcall(lfs.dir, directorio)
   if not passou then return nil end
   for nome in iterador, estado do
-    if nome:match("^frame_%d+%.png$") then presentes = presentes + 1 end
+    local indice = nome:match("^frame_(%d+)%.png$")
+    if indice then
+      presentes = presentes + 1
+      indices[tonumber(indice)] = true
+    end
   end
-  return presentes == total and total or nil
+  if presentes ~= total then return nil end
+  for indice = 0, total - 1 do
+    if not indices[indice] then return nil end
+  end
+  return total
 end
 
 function M.marcar(directorio, assinatura, total)
