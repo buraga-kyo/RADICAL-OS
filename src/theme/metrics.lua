@@ -52,7 +52,12 @@ return {
   -- que ora encara os clientes.
   topbar_h    = 19,                     -- altura da barra principal (metade de 38, a pedido)
   topbar_row_h = 18,                    -- altura ÚTIL do miolo (topbar_h menos o filete de 1px)
-  topbar_icon = 13,                     -- ícone dos widgets da barra de cima (tag/app/power/kb/leiaute)
+  topbar_icon = 13,                     -- ícone dos widgets da barra de cima (tag/app/kb/leiaute)
+  -- O PODER pede corpo maior que os demais: é o único glypho de puro contôrno (annel
+  -- aberto + haste), sem massa que o sustente ao olho, e foi por isso que o operador o
+  -- julgou «muito magro». Quinze é o máximo que a fita de 18px comporta conservando 1,5px
+  -- de folga em cada flanco. Anda de par com icons/svg/power_bold.svg. — Braga Us.
+  topbar_icon_power = 15,
   topbar_tray = 14,                     -- base_size dos ícones da systray (+2+2 de margem = 18 = topbar_row_h)
   topbar_tray_pad = 2,                  -- margem em redor da bandeja (era 6: estourava a fita rasa)
   topbar_gap = 6,                        -- intervallo entre peças avulsas da barra (guia de leiautes ↔ abas)

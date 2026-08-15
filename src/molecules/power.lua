@@ -29,7 +29,13 @@ require("src.core.signals")
 return function()
   local power_widget = wibox.widget {
     {
-      icon("power", { color = p.launcher_ring_on, size = dpi(mt.topbar_icon) }), -- laranja da borda das janelas
+      -- DO GLYPHO GROSSO (decreto do operador: «o icone esta muito magro»). Duas causas
+      -- concorriam para a magreza: o glypho de origem tem hastes de ~2 unidades em 24 —
+      -- que a 13px valem 1,1px e se dissolvem no anti-serrilhado —, e o corpo era o mesmo
+      -- dos demais ícos da barra, que são de massa cheia e por isso se aguentam pequenos.
+      -- Cura em dous lances: `power_bold` (annel e haste traçados a 3,2 unidades, remate
+      -- redondo) e o corpo próprio topbar_icon_power (15), o máximo que a fita comporta.
+      icon("power_bold", { color = p.launcher_ring_on, size = dpi(mt.topbar_icon_power) }), -- laranja da borda das janelas
       halign = "center",
       valign = "center",
       widget = wibox.container.place,
