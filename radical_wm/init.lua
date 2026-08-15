@@ -12,12 +12,12 @@
 -- Compêndio urdido com method pelo insigne geómetra Braga Us.
 -- ══════════════════════════════════════════════════════════════════════════
 local awful = require("awful")
-local wibox = require("wibox")
 local dpi = require("beautiful").xresources.apply_dpi
 local mt = require("src.theme.metrics")
-local p = require("src.theme.palette")
-local panel = require("src.tools.panel")
-local Icon = require("src.tools.icons")
+-- (Sahiram com o painel INTERNATIONAL: `wibox`, que lhe compunha o corpo; `panel`, que lhe
+--  dava a moldura; `Icon`, que lhe punha o relógio ao canto; e a palette `p`, que sómente
+--  a esse ícone emprestava a sua tinta. Este manuscripto, ora, nada mais compõe por si —
+--  só congrega os organismos que se compõem a si próprios.)
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- LEMMA I — Da eleição do écran primário legítimo.
@@ -170,11 +170,10 @@ awful.screen.connect_for_each_screen(
     -- ----- PAINÉIS (por columnas — residem DENTRO dos dashboards ao-clique) -----
     -- Larguras verba a verba do kit dashboards.jsx (DESIGN_SYSTEM §5), em logar do antigo W=520
     -- uniforme: INFO/USAGE/IP/PROTOCOLS/net-GRAPH/INTERNATIONAL 236; PROCESS/system-GRAPH 264;
-    -- CONNECTIONS/APPLICATIONS 300; CALENDAR 252.
+    -- CONNECTIONS/APPLICATIONS 300. (CALENDAR 252 já não se instancia — vide infra.)
     local W236 = dpi(mt.panel_w_236)
     local W264 = dpi(mt.panel_w_264)
     local W300 = dpi(mt.panel_w_300)
-    local W252 = dpi(mt.panel_w_252)
     s.info_panel         = require("src.organisms.info_panel") { w = W236 }
     s.usage_panel        = require("src.organisms.usage_panel") { w = W236 }
     s.system_graph_panel = require("src.organisms.system_graph_panel") { w = W264 }
@@ -185,28 +184,13 @@ awful.screen.connect_for_each_screen(
     s.connections_panel  = require("src.organisms.connections_panel") { w = W300 }
     s.apps_panel         = require("src.organisms.apps_panel") { w = W300 }
     s.downloads_panel    = require("src.organisms.downloads_panel") { w = W300 }
-    s.calendar_panel     = require("src.organisms.calendar_panel") { w = W252 }
 
-    -- O painel INTERNATIONAL conserva-se montado como hoje (os quatro relógios do mundo); só a
-    -- sua largura passa a 236 (§5), donde a largura interior de cada relógio se ajusta ao vão.
-    local WC_W = W236 - dpi(2 * mt.pad_panel) -- largura interior (236 menos os 8+8 de guarnição do corpo)
-    s.clock_br = require("src.molecules.world_clock") { city = "BRASIL", timezone = "America/Sao_Paulo", country = "br", width = WC_W }
-    s.clock_fr = require("src.molecules.world_clock") { city = "FRANCA", timezone = "Europe/Paris", country = "fr", width = WC_W }
-    s.clock_jp = require("src.molecules.world_clock") { city = "JAPAO", timezone = "Asia/Tokyo", country = "jp", width = WC_W }
-    s.clock_us = require("src.molecules.world_clock") { city = "EUA", timezone = "America/New_York", country = "us", width = WC_W }
-    s.international_panel = panel({
-      title = "INTERNATIONAL",
-      w = W236,
-      right_icon = Icon("clock", { size = dpi(14), color = p.text_muted }),
-      body = wibox.widget {
-        s.clock_br,
-        s.clock_fr,
-        s.clock_jp,
-        s.clock_us,
-        spacing = dpi(6),
-        layout = wibox.layout.fixed.vertical,
-      },
-    })
+    -- [DO CALENDÁRIO E DOS RELÓGIOS DO MUNDO. Extincta a pílula da data, e com ella o
+    --  dashboard TIME que a mesma abria, cessou de existir sítio onde estes painéis se
+    --  pudessem manifestar. Deixam, pois, de se instanciar: a táboa calendárica do mez
+    --  (CALENDAR, 252) e o painel INTERNATIONAL com os seus quatro relógios (BRASIL,
+    --  FRANÇA, JAPÃO, EUA) — cada qual com o seu despertar próprio. Não é economia de
+    --  pixels, senão de memória e de despertares: nenhum d'elles se podia ver. — Braga Us.]
 
     -- ----- CENTRO DE COMMANDO: a wibar superior (tags | lozangos | relógio) e os dashboards -----
     -- As colunas seguem verba a verba o kit dashboards.jsx (DESIGN_SYSTEM §5), compostas SÓ de
@@ -220,7 +204,6 @@ awful.screen.connect_for_each_screen(
       right_widget  = s.powerbutton,                   -- o botão do poder, ao extremo direito
       system_cols  = { { s.info_panel, s.usage_panel }, { s.system_graph_panel, s.process_panel } },
       network_cols = { { s.net_graph_panel, s.ip_panel, s.protocols_donut }, { s.connections_panel, s.apps_panel, s.downloads_panel } },
-      time_cols    = { { s.calendar_panel }, { s.international_panel } },
     })
 
     -- ----- LANÇADOR: botão GIF circular ao canto inferior-direito e menu de programmas -----
