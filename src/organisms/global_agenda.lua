@@ -1404,6 +1404,9 @@ return function(s)
     -- telemetria) também navega o baralho — o véu não recebe o evento alli.
     deck_step = function(d) deck_set_target(target + d) end,
     deck_home = function() deck_set_target(1) end,
+    deck_is_animating = function()
+      return anim_timer ~= nil and anim_timer.started
+    end,
   }
 end
 -- ══════════════════════════════════════════════════════════════════════════

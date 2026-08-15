@@ -45,6 +45,7 @@ return function(s, deps)
   local nav = {
     deck_step = agenda and agenda.deck_step,
     deck_home = agenda and agenda.deck_home,
+    deck_is_animating = agenda and agenda.deck_is_animating,
   }
 
   local function build()

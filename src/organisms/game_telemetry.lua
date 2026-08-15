@@ -467,6 +467,7 @@ echo "CORES:$(nproc 2>/dev/null)"
     timeout   = 1 / FPS,
     autostart = false,
     callback  = function()
+      if opts.deck_is_animating and opts.deck_is_animating() then return end
       if not last_sample_us then return end
       local f = (GLib.get_monotonic_time() - last_sample_us) / (INTERVAL * 1e6)
       for i = 1, #MODULES do MODULES[i].graph:set_phase(f) end
