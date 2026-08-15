@@ -360,6 +360,7 @@ return function(s)
           gif_load_timer:stop(); gif_load_timer = nil
           return
         end
+        if anim_timer and anim_timer.started then return end
         if index <= #paths then
           local ok, surf = pcall(gears.surface.load_uncached, paths[index])
           if ok and surf then
