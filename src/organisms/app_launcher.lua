@@ -163,6 +163,25 @@ return function(s)
   local GIF_STRIDE    = math.max(1, math.floor(tonumber(UMEM.gif_stride) or 1))
   local ANIM_INTERVAL = (tonumber(UMEM.gif_base_interval) or 0.05) * GIF_STRIDE
 
+  -- ── DOS DELAYS NATIVOS (Braga Us) — o GIF a compasso de autor ────────────
+  -- O logo.gif traz delays MISTOS por quadro (3 e 4 centésimos, ~28 qps); o
+  -- antigo relógio fixo os descartava e o cyclo sahia rígido. No extract, o
+  -- identify grava-os em delays.txt no cache; aqui sobem a FRAME_DELAYS (em
+  -- segundos, piso de 0,02) e cada quadro arma o SEU próprio timer de um só
+  -- tiro (vide arm_next). Faltando o ficheiro, vige ANIM_INTERVAL, como dantes.
+  local FRAME_DELAYS = {}
+  local function delay_for(shown)
+    -- `shown` é o índice 1-based do quadro CARREGADO (já estridado); o quadro
+    -- png correspondente é (shown-1)*GIF_STRIDE, e o tempo de exhibição soma
+    -- os delays nativos de todo o vão do stride.
+    local d = 0
+    local base = (shown - 1) * GIF_STRIDE
+    for k = 0, GIF_STRIDE - 1 do
+      d = d + (FRAME_DELAYS[base + k + 1] or ANIM_INTERVAL / GIF_STRIDE)
+    end
+    return math.max(d, 0.02)
+  end
+
   -- O carrossel anima ao PASSO DO MONITOR (user_vars.performance.refresh_rate, 165 no DP-0),
   -- não mais a 60 fixos. O factor de aproximação deriva-se do dt (decaimento exponencial de
   -- 19.7/s ≡ o antigo 0.28 por quadro a 60Hz), de sorte que a VELOCIDADE visual é a mesma a
@@ -439,32 +458,45 @@ return function(s)
   -- a cada ANIM_INTERVAL, avança ao quadro seguinte (em ciclo) e reclama redesenho. Dois
   -- postulados de economia: não anima durante o mover/redimensionar de janela (enquanto o
   -- mousegrabber corre), nem estando o lançador oculto (v.g. em tela cheia).
-  local function start_animation()
-    if frame_timer then frame_timer:stop() end
-    frame_timer = gears.timer {
-      timeout   = ANIM_INTERVAL,
-      autostart = true,
-      call_now  = true,
-      callback  = function()
-        if #gif_surfaces == 0 then return end
-        if mousegrabber and mousegrabber.isrunning and mousegrabber.isrunning() then
-          return -- não anima durante o mover/redimensionar de janela
-        end
-        local h = s._app_launcher_host
-        if h and not h.visible then
-          -- Não basta abortar: o relógio seguiria a despertar 20 vezes por segundo,
-          -- eternamente, por nada. PARA-SE de todo; o signal property::visible do
-          -- hospedeiro (adiante) o faz tornar a andar. — Braga Us.
-          if frame_timer and frame_timer.started then frame_timer:stop() end
-          return
-        end
-        current_surface = gif_surfaces[current_frame]
-        current_frame   = (current_frame % #gif_surfaces) + 1
-        canvas:emit_signal("widget::redraw_needed")
-      end,
-    }
-    table.insert(s._app_launcher_timers, frame_timer)
+  -- A CADEIA DE UM SÓ TIRO (padrão da casa — vide alacritty_lain_overlay):
+  -- exhibe-se o quadro, arma-se UM timer com o delay NATIVO d'aquelle quadro,
+  -- e o timer, ao disparar, exhibe o seguinte e torna a armar. Oculto o
+  -- hospedeiro, a cadeia NÃO se rearma (o property::visible a ressuscita);
+  -- durante o mousegrabber, sonda-se a 0,1 s sem avançar quadro. JAMAIS se
+  -- insere timer por quadro em s._app_launcher_timers (crescimento sem fim):
+  -- um único procurador de :stop() representa a cadeia no desmonte. — Braga Us.
+  local show_frame -- (declaração adiantada: arm_next e show_frame se mutuam)
+  local function arm_next(shown, delay)
+    if frame_timer then return end -- invariante: UM timer por vez
+    frame_timer = gears.timer.start_new(delay or delay_for(shown), function()
+      frame_timer = nil
+      if #gif_surfaces == 0 then return false end
+      if mousegrabber and mousegrabber.isrunning and mousegrabber.isrunning() then
+        arm_next(shown, 0.1) -- sonda curta, sem avançar o quadro
+        return false
+      end
+      local h = s._app_launcher_host
+      if h and not h.visible then return false end -- não rearma; visible rearma
+      show_frame()
+      return false
+    end)
   end
+  show_frame = function()
+    current_surface = gif_surfaces[current_frame]
+    local shown = current_frame
+    current_frame = (current_frame % #gif_surfaces) + 1
+    canvas:emit_signal("widget::redraw_needed")
+    arm_next(shown)
+  end
+  local function start_animation()
+    if frame_timer then frame_timer:stop(); frame_timer = nil end
+    if #gif_surfaces == 0 then return end
+    show_frame()
+  end
+  -- o procurador da cadeia no desmonte da instância (um só, jamais por quadro)
+  table.insert(s._app_launcher_timers, {
+    stop = function() if frame_timer then frame_timer:stop(); frame_timer = nil end end,
+  })
 
   -- Procedimento de Braga Us que carrega as superfícies dos quadros sem travar o laço
   -- principal. Domínio: a lista de caminhos. Um timer de ínfimo intervalo carrega um
@@ -478,9 +510,11 @@ return function(s)
       call_now  = false,
       callback  = function()
         if index <= #paths then
-          local surf = gears.surface.load_uncached(paths[index])
-          if surf then gif_surfaces[#gif_surfaces + 1] = surf end
-          if index == 1 and surf and not frame_timer then start_animation() end
+          -- pcall: um PNG truncado por um convert interrompido matava a bomba
+          -- inteira dentro do timer (aviso de erro + cadeia morta).
+          local ok, surf = pcall(gears.surface.load_uncached, paths[index])
+          if ok and surf then gif_surfaces[#gif_surfaces + 1] = surf end
+          if index == 1 and ok and surf and not frame_timer then start_animation() end
           index = index + 1
         else
           load_timer:stop(); load_timer = nil
@@ -500,9 +534,18 @@ return function(s)
     -- nem se presta a interpretação espúria pelo shell. O glob *.png fica FÓRA
     -- das aspas, que %q o citaria à letra e o ls nada acharia.
     local dq = string.format("%q", frames_dir)
-    local check_cmd = string.format("ls %s*.png 2>/dev/null | wc -l", dq)
+    -- No mesmo fork: cura-se o delays.txt se faltar (caches de antes d'esta
+    -- emenda), lê-se-o, e conta-se os PNGs — separados pelo marcador @@N.
+    local check_cmd = string.format(
+      "[ -s %sdelays.txt ] || identify -format '%%T ' %q > %sdelays.txt 2>/dev/null; cat %sdelays.txt 2>/dev/null; echo '@@N'; ls %s*.png 2>/dev/null | wc -l",
+      dq, launcher_gif_path, dq, dq, dq)
     awful.spawn.easy_async_with_shell(check_cmd, function(stdout)
-      local cached = tonumber(stdout:match("%d+")) or 0
+      stdout = stdout or ""
+      for t in (stdout:match("^(.-)@@N") or ""):gmatch("%d+") do
+        -- centésimos -> segundos; piso de 0,02 (delay 0/1 de GIF = lixo de autoria)
+        FRAME_DELAYS[#FRAME_DELAYS + 1] = math.max((tonumber(t) or 0) / 100, 0.02)
+      end
+      local cached = tonumber(stdout:match("@@N%s*(%d+)")) or 0
       if cached > 0 then
         -- só um quadro em cada GIF_STRIDE se carrega (vide o STRIDE, supra): os
         -- PNGs ficam todos em disco, mas á RAM sobem apenas os que se hão-de exhibir.
@@ -511,11 +554,15 @@ return function(s)
         load_surfaces_async(paths)
       else
         local extract_cmd = string.format(
-          "mkdir -p %s && convert %q -coalesce -gravity center -crop 520x460+0+0 +repage -resize %dx%d^ -gravity center -extent %dx%d %sframe_%%04d.png 2>/dev/null; ls %s*.png 2>/dev/null | wc -l",
-          dq, launcher_gif_path, GIF_PX, GIF_PX, GIF_PX, GIF_PX, dq, dq
+          "mkdir -p %s && convert %q -coalesce -gravity center -crop 520x460+0+0 +repage -resize %dx%d^ -gravity center -extent %dx%d %sframe_%%04d.png 2>/dev/null; identify -format '%%T ' %q > %sdelays.txt 2>/dev/null; cat %sdelays.txt 2>/dev/null; echo '@@N'; ls %s*.png 2>/dev/null | wc -l",
+          dq, launcher_gif_path, GIF_PX, GIF_PX, GIF_PX, GIF_PX, dq, launcher_gif_path, dq, dq, dq
         )
         awful.spawn.easy_async_with_shell(extract_cmd, function(out)
-          local count = tonumber(out:match("%d+")) or 0
+          out = out or ""
+          for t in (out:match("^(.-)@@N") or ""):gmatch("%d+") do
+            FRAME_DELAYS[#FRAME_DELAYS + 1] = math.max((tonumber(t) or 0) / 100, 0.02)
+          end
+          local count = tonumber(out:match("@@N%s*(%d+)")) or 0
           if count > 0 then
             local paths = {}
             for i = 0, count - 1, GIF_STRIDE do paths[#paths + 1] = string.format("%sframe_%04d.png", frames_dir, i) end
@@ -619,11 +666,11 @@ return function(s)
   -- mostrar-se, o relógio recomeça. Assim os 20 despertares por segundo custam algo
   -- SÓMENTE quando há de facto um GIF a ver. — Braga Us.
   host:connect_signal("property::visible", function(h)
-    if not frame_timer then return end
     if h.visible then
-      if not frame_timer.started then frame_timer:start() end
-    elseif frame_timer.started then
-      frame_timer:stop()
+      -- ressuscita a cadeia de um só tiro (morta ao ocultar, vide arm_next)
+      if not frame_timer and #gif_surfaces > 0 then show_frame() end
+    elseif frame_timer then
+      frame_timer:stop(); frame_timer = nil
     end
   end)
 
