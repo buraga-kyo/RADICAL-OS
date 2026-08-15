@@ -161,9 +161,15 @@ local keys = gears.table.join(
     end,
     { description = "Focus the previous screen", group = "Screen" }
   ),
-  -- modkey+#30 (Braga Us): salta prestes ao cliente que reclama urgência.
+  -- modkey+Shift+#30 (Braga Us): salta prestes ao cliente que reclama urgência.
+  -- MUDOU DE CASA. Occupava modkey+#30 (a tecla «u»), que o operador reclamou para
+  -- impôr o arranjo americano ao teclado. Duas proposições não podem reger a mesma
+  -- combinação — a segunda registada apenas ensombraria a primeira, e o salto ao
+  -- cliente urgente morreria em silêncio. Recúa, pois, um degrau, para a mesma
+  -- lettra sob «Shift», que jazia livre: a função conserva-se inteira e o seu
+  -- endereço permanece mnemónico. — Braga Us.
   awful.key(
-    { modkey },
+    { modkey, "Shift" },
     "#30",
     awful.client.urgent.jumpto,
     { description = "Jump to urgent client", group = "Client" }
