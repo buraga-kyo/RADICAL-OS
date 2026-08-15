@@ -155,6 +155,11 @@ return function(s)
     return loader.visible
   end
 
+  function api:destroy()
+    self:hide()
+    s:disconnect_signal("property::geometry", on_geometry)
+  end
+
   return api
 end
 -- ══════════════════════════════════════════════════════════════════════════

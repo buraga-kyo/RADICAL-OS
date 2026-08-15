@@ -545,6 +545,11 @@ echo "CORES:$(nproc 2>/dev/null)"
     deck.visible = false
   end
 
+  function api:destroy()
+    self:stop()
+    s:disconnect_signal("property::geometry", on_geometry)
+  end
+
   return api
 end
 -- ══════════════════════════════════════════════════════════════════════════
