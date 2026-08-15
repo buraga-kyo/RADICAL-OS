@@ -230,6 +230,8 @@ awful.screen.connect_for_each_screen(
     -- baralho de cartas do segundo cérebro do Notion). O organismo mesmo se ata
     -- ao signal property::selected e só se manifesta na tag homónima; nas
     -- demais áreas de trabalho tudo permanece tal e qual está. -----
+    if s.game_mode and s.game_mode.destroy then s.game_mode:destroy() end
+    if s.global_agenda and s.global_agenda.destroy then s.global_agenda:destroy() end
     s.global_agenda = require("src.organisms.global_agenda")(s)
 
     -- ----- GAME MODE: a metamorphose da GLOBAL AGENDA em systema pleno (barra
