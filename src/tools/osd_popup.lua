@@ -56,7 +56,9 @@ local function osd_popup(args)
     visible   = false,
     screen    = s,
     placement = function(c)
-      awful.placement.bottom(c, { margins = { bottom = dpi(40) } }) -- folga inferior; nenhum token métrico se lhe ajusta
+      -- A barra principal mudou-se para o RODAPÉ: somma-se-lhe a altura, para que o OSD
+      -- não pouse SOBRE ella (a folga de 40 media-se de um rodapé então vago). — Braga Us.
+      awful.placement.bottom(c, { margins = { bottom = dpi(mt.topbar_h) + dpi(24) } })
     end,
     shape = function(cr, width, height)
       gears.shape.rounded_rect(cr, width, height, dpi(mt.radius_panel))

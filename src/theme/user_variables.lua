@@ -32,7 +32,11 @@ user_vars = {
     awful.layout.suit.corner.se,
     awful.layout.suit.magnifier,
     awful.layout.suit.max,
-    awful.layout.suit.max.fullscreen,
+    -- (awful.layout.suit.max.fullscreen RETIRADO por decreto do operador. Era o único
+    --  leiaute que suprimia as barras — os clientes tomavam o écran inteiro, ignorando os
+    --  struts —, donde girar a roda do guia de disposições fazia a barra desapparecer sem
+    --  aviso. O suit.max, que fica, dá a janella cheia RESPEITANDO a workarea. Nota: o
+    --  glypho "fullscreen.svg" do layout_list fica órphão, e é inócuo.)
     awful.layout.suit.spiral.dwindle,
   },
 
@@ -50,6 +54,60 @@ user_vars = {
   network = {
     wlan = "",
     ethernet = "eno1"
+  },
+
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DOS LOZANGOS DE TELEMETRIA da barra superior (CPU · MEM · SSD · HD · GPU · WWW).
+  -- Vide src/organisms/monitor_chips.lua. Aqui se declara SÓ o que é preferência ou
+  -- inventário do hardware d'esta machina — nada de côres nem de medidas.
+  -- ─────────────────────────────────────────────────────────────────────────
+  telemetry = {
+    alert_pct = 80,      -- limiar do alerta: d'aqui para cima o lozango acende
+    heavy_every = 6,     -- de quantos em quantos tiques se pedem as sondas CARAS (df,
+                         -- nvidia-smi). A 5s de intervallo, isto dá meio minuto — folgado
+                         -- para a occupação de disco, que não se move, e assaz para a GPU.
+    ssd_mount = "/",     -- o NVMe (nvme0n1, LVM sobre dm_crypt): a raiz do systema
+    hd_mount = "/opt/project-nomad",  -- o disco ROTATIVO (sda1). Ponha-se nil não havendo
+                                      -- disco rotativo: o lozango HD nem se ergue.
+    -- link_mbps: nil => lê-se /sys/class/net/<iface>/speed em tempo de execução (aqui a
+    -- negociação dá 100 Mb/s, não 1000). Declare-se um número para o fixar á mão.
+    link_mbps = nil,
+  },
+
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DA GLOBAL AGENDA — a primeira área de trabalho, o écran-agenda gamificado
+  -- (vide src/organisms/global_agenda.lua). Aqui só o que é preferência:
+  -- ─────────────────────────────────────────────────────────────────────────
+  global_agenda = {
+    tag = "GLOBAL AGENDA",   -- o nome da tag que ergue o véu (e da tag 1 ao arranque)
+    gif_stride = 1,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
+                             -- nativos 1024x576 ≈ 85 MiB residentes; a residência é SÓ da
+                             -- estadia na tag — o game_mode evicta os quadros cache_ttl
+                             -- segundos após a sahida. Stride 2 = ~42 MiB e metade dos qps.
+    gif_interval = 0.06,     -- intervalo por quadro ANTES do stride. MEDIDO por identify:
+                             -- delay 6cs por quadro = 16,7 qps nativos (o antigo "10 qps"
+                             -- era lenda — o cyclo verdadeiro dura 36 x 0,06 = 2,16 s).
+    alarm_sound  = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga",
+    reward_sound = "/usr/share/sounds/freedesktop/stereo/complete.oga",
+  },
+
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DO GAME MODE — a GLOBAL AGENDA vestida de systema pleno (vide
+  -- src/organisms/game_mode.lua): barra grande ao topo, deck de telemetria
+  -- grande ao rodapé, gráficos rolando por fase sub-amostra. Tudo aqui SÓ
+  -- vive enquanto a tag da agenda está eleita; fóra d'ella, zero timers.
+  -- ─────────────────────────────────────────────────────────────────────────
+  game_mode = {
+    -- fps: omittido = a TAXA NATIVA do monitor (performance.refresh_rate, 165)
+    -- — «tudo FLUIDO SEM DELAY». Declare um número aqui só para conter o laço.
+    topbar_h = 48,        -- barra suncore do topo, só na GLOBAL AGENDA
+    deck_h = 53,          -- deck de telemetria do rodapé: ~10% mais alto que a barra do topo
+                          -- (decreto do operador). UMA linha por módulo, gráfico ao fundo.
+                          -- Cobre a barra rasa; struts INTACTOS.
+    deck_snap = 30,       -- pressa do tween do baralho (decaimento/s; ~100ms de assento)
+    cache_ttl = 300,      -- segundos após sair da agenda até descartar os quadros do GIF de fundo
+    sample_interval = 1,  -- segundos entre amostras das sondas do deck
+    heavy_mult = 2,       -- sondas caras (nvidia-smi/hwmon/pactl, ping+ss) a cada N amostras
   },
 
   -- Estabeleça-se a fonte segundo este formato:
@@ -133,6 +191,22 @@ user_vars = {
       blur_enabled = true,
       blur_strength = 4,                    -- iterações do dual_kawase (valor canónico)
       unredir_if_possible = true,           -- em tela cheia (jogo ou vídeo) contorna-se o compositor → toda a GPU ao serviço
+    },
+    -- ── DA MEMÓRIA, que nesta casa é de 7,6 GiB e não sobra ────────────────
+    -- Botões de troca entre frescura e allocação, antes cravados no corpo dos
+    -- organismos. Emende-se AQUI, e em nenhum outro logar (vide o POSTULADO).
+    memory = {
+      monitor_interval = 1,   -- ÓRPHÃO: a MonitorBar retirou-se ao _attic. Sem consumidor vivo.
+      chips_interval = 5,     -- segundos entre amostras dos lozangos de telemetria da barra.
+                              -- Cinco, e não um: o lozango é signal BINÁRIO (passou dos 80% ou
+                              -- não), e para isso a frescura de um segundo é desperdício de
+                              -- fork. Um tique = UM invólucro de shell, e nada mais.
+      gif_stride = 1,         -- guarda-se 1 quadro em cada N do GIF do lançador. 150 quadros a
+                              -- 110x110 ARGB pesam 7,3 MiB residentes após a primeira abertura
+                              -- (o lançador é global — não soffre o TTL da agenda). Stride 2
+                              -- corta a metade da fluidez por -3,6 MiB.
+      gif_base_interval = 0.05, -- RESERVA por quadro ANTES do stride: só vige quando o
+                              -- delays.txt (delays nativos medidos por identify) faltar.
     },
   },
 

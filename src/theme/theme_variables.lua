@@ -37,11 +37,30 @@ Theme.fg_focus    = p.text_bright
 Theme.fg_urgent   = p.void   -- tinta negra sobre o magenta glow_hot (CR 6.2; v50 dava 3.29)
 Theme.fg_minimize = p.text_muted
 
-Theme.useless_gap   = dpi(8)  -- kit .grid-bg gap:8 — o intervallo entre as janellas ladrilhadas
--- Sem barra-de-título: a bordadura é o único chrome. Adopta-se o LARANJA do lançador
--- (launcher_ring_hi em repouso; o foco troca p/ launcher_ring_on em signals.lua), 2px.
+-- Intervallo das janellas ladrilhadas. ADVERTÊNCIA sobre a sua arithmética: o awful
+-- guarnece CADA cliente de useless_gap, donde a folga contra a borda do écran vale
+-- useless_gap e a folga ENTRE dous clientes vale o DOBRO. A 8 (a medida do kit
+-- .grid-bg) a moldura lia-se larga demais; baixa a 3 por decreto do operador — com a
+-- bordadura de 2px, o ar total contra a orla fica em 5. — Braga Us.
+Theme.useless_gap   = dpi(3)
+Theme.useless_gap_spec = dpi(8) -- a medida do kit, conservada para greppagem
+-- COROLLÁRIO do THEÓREMA DA GOTEIRA EXTERNA NULLA (vide radical_wm/init.lua): o écran
+-- recebe enchimento NEGATIVO de -2*useless_gap para que a janella cole nas orlas. Ora o
+-- cliente MAXIMIZADO honra, por defeito, esse mesmo enchimento — donde transbordaria
+-- 2*gap por SOB a barra de cima e a doca de baixo (que não são `ontop`, e por elle
+-- seriam encobertas). Nega-se-lhe, pois, a honra do enchimento: o maximizado assenta na
+-- workarea crua, exactamente entre as duas barras. — Braga Us.
+Theme.maximized_honor_padding = false
+-- Sem barra-de-título: a bordadura é o único chrome, donde é ella que há-de dizer QUAL
+-- janella tem o foco. Outr'ora ambos os estados eram LARANJA (launcher_ring_hi em repouso,
+-- launcher_ring_on em foco): dous alaranjados que differiam em pouco mais que o brilho, e o
+-- olho, sobre um mosaico de janellas, não achava a activa. Ora, por decreto do operador,
+-- opõem-se por MATIZ e não por brilho:
+--   § EM FOCO   : o laranja vivo do anel do lançador (launcher_ring_on) — vide signals.lua;
+--   § SEM FOCO  : o ROXO ESCURO v900, que recúa contra o fundo e nada disputa.
+-- Ambas de 2px, que mudar a espessura faria a janella saltar ao ganhar o foco.
 Theme.border_width  = dpi(2)
-Theme.border_normal = p.launcher_ring_hi
+Theme.border_normal = p.v900
 -- Theme.border_focus é applicado por intermédio de signals.lua -> p.launcher_ring_on (2px)
 Theme.border_marked = p.launcher_ring_on
 

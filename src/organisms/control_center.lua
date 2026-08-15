@@ -7,15 +7,22 @@
 --
 -- Abandonadas as TRÊS ilhas flutuantes de outrora (a ilha-esquerda da radical_bar, o popup
 -- central dos lozangos e o popup direito do relógio), o auctor as reune n'UMA só barra rasa
--- e contígua — a `awful.wibar` full-width, assente flush ao alto (top:0), de 26 pixels de
--- altura, que por si reserva a área de trabalho (struts automáticos, sem o antigo hack manual):
+-- e contígua — a `awful.wibar` full-width, assente flush ao alto (top:0), de mt.topbar_h
+-- pixels de altura (ora 19 — METADE da de outr'ora, por decreto do operador), que por si
+-- reserva a área de trabalho (struts automáticos, sem o antigo hack manual):
 --
---   [ tags · tagctl ]            〈 cpu 〉〈 mem 〉〈 gpu 〉〈 net 〉〈 vol 〉            HH:MM [DATA] ⌨ ⏻
---   └─── esquerda ───┘           └────────────── centro (flex) ──────────────┘     └─── direita ───┘
+--   [ ▤ tags · tagctl ]          〈 app 〉〈 app 〉〈 app 〉            [DATA] ⌨ ⏻
+--   └───── esquerda ────┘        └──── centro (tasklist, flex) ────┘  └── direita ──┘
+--
+-- (O relógio HH:MM foi EXTIRPADO da barra a pedido do operador; a hora vive no dashboard
+--  TIME, que a pílula da DATA abre. O ▤ da esquerda é o guia de leiautes, que precede as
+--  abas.)
 --
 -- Assignatura da funcção (do domínio ao contra-domínio):
 --   return function(s, opts) ... end
---     opts.left_widgets = { taglist, tag_controls }  -> a secção esquerda (tagctl encaixa -22)
+--     opts.left_lead    = layout_box                 -> o guia de leiautes, ANTES das abas
+--     opts.left_widgets = { taglist, tag_controls }  -> a secção esquerda (tagctl encaixa -tuck)
+--     opts.left_chips   = monitor_chips              -> os lozangos de telemetria, APÓS a concha
 --     opts.right_extra  = { systray, kblayout }       -> apostos entre o relógio e o poder
 --     opts.right_widget = power                        -> o botão do poder, ao extremo direito
 --     opts.system_cols  = { {painel,...}, {painel,...} } -> dashboard SYSTEM  (listas-de-colunas)
@@ -67,12 +74,9 @@ return function(s, opts)
   --   * clock_hm  — o «HH:MM» NU (kit .loztail__hm, ExtraBold 13, text_bright), não clicável;
   --   * datepill  — a pílula da DATA (kit .datepill), clicável, que abre o dashboard TIME.
   ----------------------------------------------------------------------------------------
-  local clock_hm = wibox.widget {
-    text   = "--:--",
-    font   = ft.fill_date,    -- mesma fonte/tamanho da data (a pedido)
-    valign = "center",
-    widget = wibox.widget.textbox,
-  }
+  -- DECRETO DO OPERADOR: o HH:MM foi EXTIRPADO da barra — «não quero ver as horas no
+  -- wibox superior». Sobrevive sómente a DATA (que abre o dashboard TIME, onde o
+  -- calendário e os relógios do mundo já dão a hora). — Braga Us.
   local clock_date = wibox.widget {
     text   = "---",
     font   = ft.fill_date,    -- barra cheia: data grande
@@ -98,20 +102,60 @@ return function(s, opts)
   ----------------------------------------------------------------------------------------
   -- COMPOSIÇÃO DAS SECÇÕES da barra (kit `.topbar__left` | `.topbar__center` | `.rightc`).
   ----------------------------------------------------------------------------------------
-  -- ESQUERDA (.topbar__left, gap 8): as tags e a concha de controlos. A tagctl encaixa-se
-  -- 22px SOB a última aba (kit .tagctl margin-left:-22px). CRÍTICO (kit z-index): a concha
+  -- ESQUERDA (.topbar__left, intervallo 0): as tags e a concha de controlos. A tagctl
+  -- encaixa-se tagctl_tuck px SOB a última aba. CRÍTICO (kit z-index): a concha
   -- fica ATRÁS e a taglist POR CIMA, de sorte que a ponta afiada da última aba ENTRE no corpo
   -- do tagctl (e não seja coberta por ele). `fixed.horizontal` pinta na ordem de inserção
   -- (a concha, inserida em 2º, ficaria por cima e quadraria a ponta), logo invertemos SÓ a
   -- ordem de PINTURA — as posições (x) permanecem intactas. Espelha o truque do taglist.lua.
+  -- EMENDA DO ENCAIXE (Braga Us): o intervallo desta fila é ZERO. Outr'ora valia 8 e
+  -- somava-se á margem negativa da concha (−tagctl_tuck), donde o encaixe REAL era
+  -- tuck−8 — grandeza fantasma que nenhum token declarava e que se descosia a cada
+  -- reescala. Ora o encaixe é o tuck, e sómente o tuck.
+  --
+  -- O GUIA DE DISPOSIÇÕES (layoutbox) entra AQUI, como PRIMEIRO membro da fila — e não
+  -- mais como peça avulsa apartada por um gap. Decreto do operador: a sua ponta há-de
+  -- ENTRAR na primeira aba, «para parecer parte do systema». Ora a fila inteira obedece a
+  -- UMA só lei de tesselação, que este bloco realiza em dous lances:
+  --   (1) SOBREPOSIÇÃO — o membro seguinte recúa −T (a taglist) ou −tuck (a concha), de
+  --       sorte que a ponta do anterior ocupe exactamente a sua orla;
+  --   (2) ORDEM DE PINTURA INVERTIDA — a lista de collocações reverte-se, donde o membro
+  --       mais á ESQUERDA pinta por ÚLTIMO (logo, por CIMA). Sem isto a aresta plana do
+  --       vizinho cobriria a ponta, e ver-se-iam rectângulos costurados.
+  -- É o mesmo par (spacing negativo + inversão) que o taglist.lua já applica entre abas.
   local left_section = wibox.layout.fixed.horizontal()
-  left_section.spacing = dpi(8)
+  left_section.spacing = 0
+  if opts.left_lead then
+    left_section:add(opts.left_lead)                                                                -- guia de leiautes (abre a fita)
+  end
   if opts.left_widgets and opts.left_widgets[1] then
-    left_section:add(opts.left_widgets[1])                                                         -- taglist (posição 1 = esquerda)
+    local taglist = opts.left_widgets[1]
+    if opts.left_lead then
+      -- a taglist recúa uma PONTA, para receber a do guia (como uma aba recebe a anterior)
+      taglist = wibox.widget { taglist, left = -dpi(mt.powerline_tip), widget = wibox.container.margin }
+    end
+    left_section:add(taglist)
   end
   if opts.left_widgets and opts.left_widgets[2] then
-    left_section:add(wibox.widget {                                                                -- tag_controls, tucked -22
+    left_section:add(wibox.widget {                                                                -- tag_controls, encaixada −tuck
       opts.left_widgets[2], left = -dpi(mt.tagctl_tuck), widget = wibox.container.margin,
+    })
+  end
+  -- Os LOZANGOS DE TELEMETRIA vêm APÓS a concha de governo, e vêm ENCASTRADOS n'ella —
+  -- não separados por gap, que o operador reprovou o ar de «peça de outro systema».
+  -- A LEI É A MESMA DA FITA TODA: sobreposição negativa + inversão da ordem de pintura.
+  -- Ora a concha remata em CHANFRO, e não em ponta; d'onde o encaixe se faz ao modo da
+  -- própria concha sob a última aba — o vizinho RECÚA e o de cima cobre-lhe a orla:
+  --   § os lozangos recúam chips_tuck px, metendo-se SOB a concha;
+  --   § a inversão desta fila põe a concha a pintar POR CIMA dos lozangos (elles são o
+  --     último membro, logo o PRIMEIRO a pintar), donde nenhum pixel de fundo transparece
+  --     na costura — o que se vê é a aresta chanfrada da concha assentada sobre o
+  --     enchimento do primeiro lozango, exactamente como a ponta da aba assenta na concha.
+  -- O primeiro lozango conserva a aresta ESQUERDA PLANA (nada tem que receber), e é ella
+  -- que o chanfro recobre. — Braga Us.
+  if opts.left_chips then
+    left_section:add(wibox.widget {
+      opts.left_chips, left = -dpi(mt.chips_tuck), widget = wibox.container.margin,
     })
   end
   do
@@ -119,8 +163,9 @@ return function(s, opts)
     local native_layout = left_section.layout
     function left_section:layout(context, width, height)
       local placements = native_layout(self, context, width, height)
-      -- inverte a ordem de PINTURA mantendo cada (widget, x, y): a concha (agora 1ª) pinta
-      -- ao fundo e a taglist por cima → a seta da última aba transborda para dentro do tagctl.
+      -- inverte a ordem de PINTURA mantendo cada (widget, x, y): a concha pinta ao fundo, a
+      -- taglist por cima d'ella, e o guia de leiautes por cima de todos → cada ponta
+      -- transborda para dentro do vizinho da direita.
       for i = 1, math.floor(#placements / 2) do
         placements[i], placements[#placements - i + 1] = placements[#placements - i + 1], placements[i]
       end
@@ -150,19 +195,26 @@ return function(s, opts)
   }
   local right_section = wibox.layout.fixed.horizontal()
   right_section.spacing = -rtip
-  -- SYSTRAY é o 1º widget da secção (a pedido): entra à frente do relógio.
-  if opts.right_extra and opts.right_extra[1] then
-    local tray_seg = chevron_seg { content = opts.right_extra[1], hover = false }     -- systray (1º)
-    -- some quando não há app de bandeja (0 entradas) — sem deixar buraco na fita; reaparece ao registar
-    local function upd_tray() tray_seg.visible = (awesome.systray() or 0) > 0 end
-    upd_tray()                                             -- estado inicial (0 no boot → oculto)
-    awesome.connect_signal("systray::update", upd_tray)
-    right_section:add(tray_seg)
-  end
-  right_section:add(chevron_seg {
-    content = { clock_hm, fg = p.launcher_ring_on, widget = wibox.container.background }, hover = false,
-  })
   right_section:add(date_seg)
+  -- EMENDA DO BOTÃO DO PODER DESALINHADO (Braga Us). A bandeja era o 1º seg da fita e, faltando
+  -- app de bandeja, occultava-se por `visible=false`. Ora: o `fixed` mede o widget
+  -- invisível a ZERO mas CONTINUA a sommar o espaçamento — e o espaçamento desta fita
+  -- é NEGATIVO (−powerline_tip). Donde, sem bandeja, a fita inteira se deslocava T pixels
+  -- (o poder afastava-se da borda direita: o «icone de desligar desalinhado quando não
+  -- tem apps em segundo plano»). Cura: em logar de occultar, RETIRA-SE o seg da fila
+  -- (e reinsere-se ao registar-se a primeira entrada) — nenhum espaçamento órphão. Q.E.D.
+  if opts.right_extra and opts.right_extra[1] then
+    local tray_seg = chevron_seg { content = opts.right_extra[1], hover = false }
+    local tray_in  = false
+    local function upd_tray()
+      local want = (awesome.systray() or 0) > 0
+      if want == tray_in then return end
+      tray_in = want
+      if want then right_section:insert(1, tray_seg) else right_section:remove(1) end
+    end
+    upd_tray()                                             -- estado inicial (0 no boot → fóra da fila)
+    awesome.connect_signal("systray::update", upd_tray)
+  end
   if opts.right_extra and opts.right_extra[2] then
     right_section:add(chevron_seg {                                                   -- kblayout
       content = opts.right_extra[2], on_click = function() awesome.emit_signal("kblayout::toggle") end,
@@ -181,7 +233,7 @@ return function(s, opts)
   -- topo da fita na align.horizontal, enquanto o centro já se centra. Na barra alta de 80px, isto
   -- alinha esquerda|centro|direita no mesmo eixo vertical.
   local bar_layout = wibox.widget {
-    { { left_section,  valign = "center", widget = wibox.container.place }, right = dpi(10), widget = wibox.container.margin },
+    { { left_section, valign = "center", widget = wibox.container.place }, right = dpi(10), widget = wibox.container.margin },
     center_section,
     { { right_section, valign = "center", widget = wibox.container.place }, left  = dpi(10), widget = wibox.container.margin },
     expand = "inside",
@@ -192,19 +244,28 @@ return function(s, opts)
       nil,
       bar_layout,
       nil,
-      expand = "none",   -- centra a fita na vertical (altura natural, y=(H-h)/2) na barra alta de 80px
+      expand = "none",   -- centra a fita na vertical (altura natural, y=(H-h)/2) na barra rasa
       layout = wibox.layout.align.vertical,
     },
-    left   = dpi(mt.pad_panel),   -- .topbar padding 0 8
-    right  = dpi(mt.pad_panel),
+    -- GUARNIÇÃO ZERO (decreto do operador): a fita há-de COLAR-SE ás orlas do écran. O
+    -- .topbar do kit trazia padding 0 8 — oito pixels de nada antes do primeiro widget,
+    -- que numa fita de 19px pesam como um quarto da altura e fazem a barra parecer solta
+    -- em vez de encastrada. Ora a peça que ABRE a fita (o guia de leiautes, de aresta
+    -- plana) assenta em x=0, e a que a FECHA (o poder, vértice convexo) toca a orla
+    -- direita com a sua ponta. — Braga Us.
+    left   = 0,
+    right  = 0,
     widget = wibox.container.margin,
   }
-  -- Filete de 1px no RODAPÉ (kit .topbar border-bottom:1px line-base) — espelho do padrão que
-  -- a monitor_bar usa no topo. O align.vertical fixa a linha ao pé e deixa o miolo expandir.
+  -- Filete de 1px no TOPO (era no rodapé, ao tempo em que a barra coroava o écran). A barra
+  -- mudou-se para baixo: ora é a orla SUPERIOR que encara os clientes, e é ella que há-de
+  -- levar a linha — do contrário o filete jazeria contra a borda do écran, onde ninguém o
+  -- vê, e o encontro com as janellas ficaria sem remate. O align.vertical prega a linha ao
+  -- alto (primeiro membro) e deixa o miolo expandir. — Braga Us.
   local bar_widget = wibox.widget {
-    nil,
-    bar_inner,
     { forced_height = dpi(1), bg = p.line_base, widget = wibox.container.background },
+    bar_inner,
+    nil,
     layout = wibox.layout.align.vertical,
   }
 
@@ -275,16 +336,20 @@ return function(s, opts)
     end
   end
 
-  -- Collocações (kit `.popup`): SYSTEM/NETWORK ancoram-se ao FUNDO, abrindo para cima (acima da
-  -- MonitorBar de 80px, com folga de 10); TIME desce do canto superior-direito, sob a datepill.
+  -- Collocações (kit `.popup`). TODAS ancoram ora ao FUNDO, pois é ao fundo que a barra
+  -- assenta e é d'ella que os painéis nascem: SYSTEM/NETWORK sobem do meio, e TIME sobe do
+  -- canto inferior-direito, SOBRE a pílula da data que o abre (outr'ora descia do canto
+  -- superior-direito, quando a barra coroava o écran). A folga mede-se da orla do écran,
+  -- donde se lhe somma a altura da barra. — Braga Us.
+  local BAR_CLEAR = dpi(mt.topbar_h)
   local dash_system  = make_dashboard(opts.system_cols, function(c)
-    awful.placement.bottom(c, { margins = { bottom = dpi(mt.mon_h) + dpi(10) } })
+    awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
   end)
   local dash_network = make_dashboard(opts.network_cols, function(c)
-    awful.placement.bottom(c, { margins = { bottom = dpi(mt.mon_h) + dpi(10) } })
+    awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
   end)
   local dash_time    = make_dashboard(opts.time_cols, function(c)
-    awful.placement.top_right(c, { margins = { top = dpi(mt.topbar_h) + dpi(8), right = dpi(8) } })
+    awful.placement.bottom_right(c, { margins = { bottom = BAR_CLEAR + dpi(8), right = dpi(8) } })
   end)
 
   local dashboards = {
@@ -352,15 +417,18 @@ return function(s, opts)
   -- (a data agora é um chevron_seg com on_click próprio — ver right_section)
 
   ----------------------------------------------------------------------------------------
-  -- A BARRA — UMA awful.wibar full-width, rasa (26px), assente flush ao alto. Reserva a área
-  -- de trabalho por si (struts automáticos), donde some o antigo hack de :struts manual. Fundo
-  -- base @80% (kit .topbar). Salvaguarda contra duplicata na recarga via s._top_bar.
+  -- A BARRA — UMA awful.wibar full-width, rasa, assente flush ao RODAPÉ (decreto do
+  -- operador: era ao alto). Reserva a área de trabalho por si (struts automáticos), donde
+  -- some o antigo hack de :struts manual — e, mudando-se `position`, a reserva muda de
+  -- flanco por conta própria: os clientes passam a encostar no TOPO do écran e a parar no
+  -- alto d'esta barra. Fundo base @80% (kit .topbar). Salvaguarda contra duplicata na
+  -- recarga via s._top_bar (o nome do campo conserva-se, por não valer a pena migrá-lo).
   ----------------------------------------------------------------------------------------
   if s._top_bar then s._top_bar.visible = false end
   local bar = awful.wibar {
     screen   = s,
-    position = "top",
-    height   = dpi(mt.topbar_h),       -- barra de cima (topbar_h=38, −20% a pedido; independente do rodapé); struts automáticos
+    position = "bottom",
+    height   = dpi(mt.topbar_h),       -- barra principal (topbar_h=19, metade da altura de outr'ora); struts automáticos
     bg       = p.a(p.base, p.alpha.bar), -- .topbar bg = base @ 80%
     ontop    = false,
     widget   = bar_widget,
@@ -372,12 +440,12 @@ return function(s, opts)
   --  dashboards / o controlador de volume) vive agora na MonitorBar do rodapé.]
 
   --------------------------------------------------------------------------------
-  -- RELÓGIO — funcção de Braga Us que verte os textos de hora e data por os.date nas próprias
-  -- peças (synchrona, porém de custo ínfimo; não invoca shell algum). O «HH:MM» vai ao clock_hm
-  -- nu; a data «Mês DD» vai à datepill clicável.
+  -- DATA — funcção de Braga Us que verte a data por os.date na própria peça (synchrona,
+  -- de custo ínfimo; não invoca shell algum). O «HH:MM» já não se pinta: sahiu da barra
+  -- por decreto do operador. Conserva-se o passo de MINUTO (a data muda á meia-noite e o
+  -- despertar por minuto é já o mínimo desta cadeia).
   --------------------------------------------------------------------------------
   local function update_clock()
-    clock_hm:set_text(os.date("%H:%M"))
     clock_date:set_text(os.date("%b %d"))
   end
 

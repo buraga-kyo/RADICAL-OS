@@ -41,12 +41,14 @@ return {
   ir_value    = mono..", ExtraBold 11", -- .ir__v 11/800 (o token value=12 é do lozango .seg__v)
   clock_hm    = mono..", ExtraBold 13", -- .loztail__hm 13/800 (relógio HH:MM da barra)
 
-  -- ── Papéis da BARRA CHEIA (topo 80px, glifos grandes; valores afináveis num só logar) ──
-  fill_hm   = mono..", ExtraBold 24", -- relógio HH:MM (−30%)
-  fill_name = mono..", ExtraBold 15", -- nome do app na tasklist
-  fill_tag  = mono..", ExtraBold 14", -- índice + nome da tag
-  fill_date = mono..", ExtraBold 15",   -- data + relógio (mais bold, a pedido)
-  fill_kb   = mono..", ExtraBold 17",   -- código do teclado (kblayout)
+  -- ── Papéis da BARRA RASA (topo 19px: metade da altura de outr'ora, a pedido do
+  --    operador). Os corpos cahiram de 14/15/17 a 9, único corpo que se inscreve
+  --    n'uma fita de 19px sem que os glyphos se decepem. — Braga Us ──
+  fill_hm   = mono..", ExtraBold 12", -- relógio HH:MM (órfão: o relógio saiu da barra)
+  fill_name = mono..", ExtraBold 9",  -- nome do app na tasklist
+  fill_tag  = mono..", ExtraBold 9",  -- índice + nome da tag
+  fill_date = mono..", ExtraBold 9",  -- data (o HH:MM foi supprimido da barra)
+  fill_kb   = mono..", ExtraBold 9",  -- código do teclado (kblayout)
   ctx_item    = mono..", 11",           -- .ctx__item 11px, peso normal
   ctx_sig     = mono..", 10",           -- .ctx__sig 10px (linhas do submenu SEND SIGNAL)
   win_title   = mono..", Bold 10",      -- .win__title 10/700 (titular de janela)
@@ -65,9 +67,27 @@ return {
   mon_rail_loadu = mono..", Bold 11",      -- .monrail__loadv i (o signo '%')
   mon_strip_lbl  = mono..", ExtraBold 9",  -- .monbar__rec / rótulos da fita (9px)
 
+  -- ── Papéis da DOCA RASA (19px, UMA linha por módulo — a fita REC saiu e as
+  --    células de rodapé/sub-rótulos deixaram de se pintar). — Braga Us ──
+  mon_row_lbl  = mono..", ExtraBold 9",   -- marca do módulo (GPU/CPU/MEMORY/NET) em mono, não Xirod
+  mon_row_big  = mono..", ExtraBold 10",  -- a leitura (valor)
+  mon_row_unit = mono..", Bold 7",        -- prefixo e unidade da leitura
+  mon_row_load = mono..", ExtraBold 10",  -- carga aggregada do rail
+
   -- ── Papel da BUSCA do lançador (Xirod; excepção deliberada ao DS §4, a pedido
   --    expresso do usuário: o prompt "BUSCAR:" é peça de marca, não dado) ──────
   search = disp.." 10",
+
+  -- ── Papéis do GAME MODE (a GLOBAL AGENDA vestida de systema pleno: barra
+  --    grande, deck de telemetria grande — vide src/organisms/game_*.lua) ─────
+  game_tag     = mono..", ExtraBold 16", -- aba de tag grande da barra do topo
+  game_clock   = mono..", ExtraBold 20", -- relógio HH:MM:SS da barra do topo
+  game_wordmark= disp.." 28",            -- wordmark Xirod (barra do topo e écran de carga)
+  game_readout = mono..", ExtraBold 16", -- leitura grande dos módulos do deck (era 26 no deck de 340px)
+  game_unit    = mono..", Bold 9",       -- prefixo/unidade da leitura grande
+  game_lbl     = disp.." 11",            -- marca do módulo (GPU/CPU/…) em Xirod, peça de marca
+  game_sub     = mono..", Bold 8",       -- células/sub-rótulos do deck raso
+  game_status  = mono..", ExtraBold 12", -- linha de estado do écran de carga
 
   -- ── Funcção `display` — a fonte de marca, ao serviço de Braga Us ─────────
   -- Propósito: compor a cadeia da fonte Xirod SÓMENTE para o wordmark e para os

@@ -48,7 +48,7 @@ local STATES = {
 -- estado se muda por recoloração in loco, sem reconstruir a figura.
 local function tag_tab(args)
   args = args or {}
-  local tip = dpi(mt.powerline_tip) -- 12
+  local tip = dpi(mt.powerline_tip) -- T (8 na barra rasa)
 
   -- Referências directas (postulado R1).
   local icon_img = wibox.widget { resize = true, forced_width = dpi(mt.topbar_icon), forced_height = dpi(mt.topbar_icon), valign = "center", halign = "center", widget = wibox.widget.imagebox }
@@ -117,7 +117,7 @@ local function tag_tab(args)
     bg            = p.transparent,
     bgimage       = paint_fill,    -- a orla e o enchimento pintam-se em camadas (vide supra)
     shape         = shape_fn,      -- recorte externo: o conteúdo não transborda a fórma
-    forced_height = dpi(mt.topbar_h), -- barra de cima: a aba (e a sua ponta-chevron) enche a altura do wibox
+    forced_height = dpi(mt.topbar_row_h), -- barra de cima: a aba (e a sua ponta-chevron) enche a altura do wibox
     widget        = wibox.container.background,
   }
 

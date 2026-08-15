@@ -1,0 +1,248 @@
+-- ══════════════════════════════════════════════════════════════════════════
+--  src/organisms/game_topbar.lua — A BARRA GRANDE DO GAME MODE
+--  Da penna do professor BRAGA US.
+--
+--  A barra do TOPO da GLOBAL AGENDA (48px por defeito): as áreas de trabalho
+--  em abas powerline GRANDES, o wordmark Xirod, o relógio HH:MM:SS e o botão
+--  do poder — a moldura suncore de outr'ora, em corpo pleno, SÓ n'esta tag.
+--
+--  POSTULADOS:
+--   * SEM STRUTS (wibox type "menu", como o deck): a agenda é claustro sem
+--     janellas — nada ha que reservar, e a barra rasa das demais tags fica
+--     tal e qual (as suas seis âncoras de popup nem sabem d'esta barra).
+--   * As abas nascem de awful.widget.taglist — a MESMA maquinaria de signaes
+--     da taglist compacta (selected/name/activated/tagged/urgent) — donde as
+--     tags "NEW" forjadas por Super+número (bind_to_tags) apparecem aqui por
+--     construcção, sem fio algum á mão. Pool próprio de abas por tag (chaves
+--     fracas), jamais partilhado com o pool da taglist rasa.
+--   * SEM systray (singleton duro do wibox — não vive em duas barras) e sem
+--     lozangos de dashboard na v1 (a telemetria plena mora no deck, infra).
+--   * O relógio de 1s só bate entre api:start() e api:stop() (zero CPU fóra
+--     da tag). A ordem de pintura das abas INVERTE-SE como na taglist rasa
+--     (esquerda por cima), vide o escólio d'aquelle manuscripto.
+-- ══════════════════════════════════════════════════════════════════════════
+
+local awful = require("awful")
+local gears = require("gears")
+local wibox = require("wibox")
+local dpi   = require("beautiful.xresources").apply_dpi
+local p     = require("src.theme.palette")
+local ft    = require("src.theme.typography")
+local shapes       = require("src.tools.shapes")
+local chevron_seg  = require("src.molecules.chevron_seg")
+local list_buttons = require("src.tools.list_buttons")
+local Icon         = require("src.tools.icons")
+
+local GM    = (user_vars and user_vars.game_mode) or {}
+local BAR_H = dpi(tonumber(GM.topbar_h) or 48)
+local TAB_H = BAR_H - dpi(8)
+local TIP   = 14 -- px crus (chevron_seg applica dpi); proporcional á aba alta
+
+-- o horizonte do poente (a mesma quaterna da tag_tab eleita / dos lozangos)
+local HORIZON_ON  = { stops = { { 0, p.data4 },      { 1, p.data3 } } }
+local EDGE_REST   = p.glow_soft
+
+return function(s, opts)
+  opts = opts or {}
+  local geo = s.geometry
+
+  -- ── AS ABAS GRANDES (pool por tag, chaves fracas) ─────────────────────────
+  local tabs = setmetatable({}, { __mode = "k" })
+  local function tab_for(t)
+    local e = tabs[t]
+    if not e then
+      local tb = wibox.widget {
+        text   = "",
+        font   = ft.game_tag,
+        valign = "center",
+        widget = wibox.widget.textbox,
+      }
+      local fg_wrap = wibox.widget { tb, fg = p.glow_ice, widget = wibox.container.background }
+      local seg = chevron_seg {
+        content    = fg_wrap,
+        height     = TAB_H,
+        tip        = TIP,
+        point_left = false,
+        flat       = false, -- socket: recebe a ponta da vizinha (a 1ª pinta por cima)
+        fill_on    = HORIZON_ON,
+        edge_off   = EDGE_REST,
+        on_click   = function() t:view_only() end,
+      }
+      e = { seg = seg, tb = tb, fg = fg_wrap }
+      tabs[t] = e
+    end
+    return e
+  end
+
+  -- inversão da ordem de PINTURA (posições intactas): a aba mais á esquerda
+  -- pinta por último — por cima da vizinha — como na taglist rasa (q.v.).
+  local base = wibox.layout.fixed.horizontal()
+  local fixed_layout = base.layout
+  function base:layout(ctx, width, height)
+    local res = fixed_layout(self, ctx, width, height)
+    for i = 1, math.floor(#res / 2) do
+      res[i], res[#res - i + 1] = res[#res - i + 1], res[i]
+    end
+    return res
+  end
+
+  local list = awful.widget.taglist(
+    s,
+    awful.widget.taglist.filter.all,
+    list_buttons.taglist(),
+    {},
+    function(widget, buttons, _, _, objects)
+      widget:reset()
+      widget:set_spacing(-dpi(TIP))
+      for _, t in ipairs(objects) do
+        local e = tab_for(t)
+        e.tb.text = string.format("%02d // %s", t.index, string.upper(t.name or ""))
+        e.fg.fg   = t.selected and p.v975 or p.glow_ice -- inversão da tinta sobre o horizonte vivo
+        e.seg:set_active(t.selected)
+        e.seg:buttons(require("src.tools.list_buttons").create(buttons, t))
+        widget:add(e.seg)
+      end
+    end,
+    base
+  )
+  list._preserve_colors = true
+
+  -- ── O WORDMARK (Xirod) ao centro ──────────────────────────────────────────
+  local wordmark = wibox.widget {
+    text   = "RADICAL // GAME MODE",
+    font   = ft.game_wordmark,
+    valign = "center",
+    align  = "center", -- o slot do meio do align estica o child; o textbox centra o texto
+    widget = wibox.widget.textbox,
+  }
+  local wordmark_fg = wibox.widget { wordmark, fg = p.a(p.glow_soft, 0.55), widget = wibox.container.background }
+
+  -- ── O RELÓGIO HH:MM:SS (1s, regido por start/stop) ────────────────────────
+  local clock_tb = wibox.widget {
+    text   = "--:--:--",
+    font   = ft.game_clock,
+    valign = "center",
+    widget = wibox.widget.textbox,
+  }
+  local clock_seg = chevron_seg {
+    content = wibox.widget { clock_tb, fg = p.glow_ice, widget = wibox.container.background },
+    height  = TAB_H,
+    tip     = TIP,
+    point_left = true,
+    hover   = false,
+  }
+  local clock_timer = gears.timer {
+    timeout   = 1,
+    autostart = false,
+    callback  = function() clock_tb.text = os.date("%H:%M:%S") end,
+  }
+
+  -- ── O PODER (terminus da fita direita) ────────────────────────────────────
+  local power_seg = chevron_seg {
+    content = wibox.widget {
+      Icon("power", { size = dpi(20), color = p.launcher_ring_on or p.data3 }),
+      valign = "center",
+      widget = wibox.container.place,
+    },
+    height     = TAB_H,
+    tip        = TIP,
+    point_left = true,
+    terminus   = true,
+    on_click   = function() awesome.emit_signal("module::powermenu:show") end,
+  }
+
+  -- A FITA DIREITA no feitio EXACTO da barra rasa (control_center): fixed de
+  -- spacing ZERO e tuck NEGATIVO no flanco do filho seguinte — jamais spacing
+  -- negativo no fixed com invólucro por fóra, que EMUDECIA a pintura do
+  -- primeiro filho (bisecção no Xephyr: place/align sobre fixed{-tip} = relógio
+  -- mudo; o mesmo fixed cru pinta). A centragem vertical é margin top de
+  -- (BAR_H-TAB_H)/2 por filho — margin é o invólucro fiel da casa. — Braga Us.
+  local V_OFF = math.floor((BAR_H - TAB_H) / 2)
+  local right = wibox.widget {
+    { clock_seg, top = V_OFF, bottom = V_OFF, widget = wibox.container.margin },
+    { power_seg, top = V_OFF, bottom = V_OFF, left = -dpi(TIP), widget = wibox.container.margin },
+    spacing = 0,
+    layout  = wibox.layout.fixed.horizontal,
+  }
+
+  -- ── A BARRA ───────────────────────────────────────────────────────────────
+  local bar = wibox {
+    screen  = s,
+    type    = "menu",
+    visible = false,
+    ontop   = false,
+    x       = geo.x,
+    y       = geo.y,
+    width   = geo.width,
+    height  = BAR_H,
+    bg      = p.a(p.base, p.alpha.bar),
+  }
+  -- CENTRAGEM VERTICAL pelo centrador do chevron_seg (immune á JANELA DA
+  -- MORTE do align expand="none", que perdia o meio quando o fit caía no vão
+  -- (h-2, h) — era ISSO que emudecia o relógio; vide o lemma na molécula).
+  local vcenter = chevron_seg.vcenter
+  bar:setup {
+    {
+      {
+        vcenter(list),
+        vcenter(wordmark_fg),
+        right, -- CRUA no slot (vide o escólio da fita direita, supra)
+        expand = "inside",
+        layout = wibox.layout.align.horizontal,
+      },
+      left = dpi(10), right = dpi(10),
+      widget = wibox.container.margin,
+    },
+    {
+      -- a régua do HORIZONTE na orla INFERIOR (a que encara o baralho)
+      nil, nil,
+      {
+        forced_height = dpi(2),
+        bg = gears.color {
+          type = "linear", from = { 0, 0 }, to = { geo.width, 0 },
+          stops = { { 0, p.data4 }, { 1, p.data3 } },
+        },
+        widget = wibox.container.background,
+      },
+      expand = "inside",
+      layout = wibox.layout.align.vertical,
+    },
+    layout = wibox.layout.stack,
+  }
+
+  -- a roda sobre a barra também navega o baralho da agenda
+  if opts.deck_step then
+    bar:buttons(gears.table.join(
+      awful.button({}, 4, function() opts.deck_step(-1) end),
+      awful.button({}, 5, function() opts.deck_step(1) end),
+      awful.button({}, 2, function() if opts.deck_home then opts.deck_home() end end)
+    ))
+  end
+
+  local function on_geometry()
+    geo = s.geometry
+    bar.x, bar.y, bar.width = geo.x, geo.y, geo.width
+  end
+  s:connect_signal("property::geometry", on_geometry)
+
+  -- ── A API DO GAME_MODE ────────────────────────────────────────────────────
+  local api = { bar = bar, clock_tb = clock_tb }
+
+  function api:start()
+    clock_tb.text = os.date("%H:%M:%S") -- acerta ANTES de mostrar (sem "--:--:--" á vista)
+    if not clock_timer.started then clock_timer:start() end
+    bar.visible = true
+  end
+
+  function api:stop()
+    if clock_timer.started then clock_timer:stop() end
+    bar.visible = false
+  end
+
+  return api
+end
+-- ══════════════════════════════════════════════════════════════════════════
+--   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas
+--   e Geómetra desta Casa. Manuscripto lavrado no Anno da Graça de MDCCCXCVIII.
+--                                                          — Braga Us ✒
+-- ══════════════════════════════════════════════════════════════════════════

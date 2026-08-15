@@ -19,6 +19,8 @@ local list_buttons = require("src.tools.list_buttons")  -- botoeira commum e eme
 -- associa-se o seu ícone de espécie (do repositório icons/, categoria "tags").
 -- Não havendo correspondente, adopta-se por defeito o terminal ("term").
 local TAG_ICON = {
+  ["GLOBAL AGENDA"]   = "internet", -- o GLOBO (decreto do operador)
+  ["DESENVOLVIMENTO"] = "term",     -- o TERMINAL (decreto do operador)
   ["PLANO-WEB3"]   = "internet",
   ["VIBE-STUDING"] = "edit",
   ["GHOST-SIGN"]   = "develop",
@@ -95,7 +97,7 @@ end
 -- cada tag, TOMA a sua aba do pool, muta-lhe rótulo/ícone/estado/botões e a adjunge.
 local list_update = function(widget, buttons, _, _, objects)
   widget:reset()
-  widget:set_spacing(-dpi(mt.powerline_tip)) -- -12: as abas SOBREPÕEM-SE (kit .tag margin-right:-12px)
+  widget:set_spacing(-dpi(mt.powerline_tip)) -- −T: as abas SOBREPÕEM-SE por exactamente uma ponta (vide o THEÓREMA DA GUARNIÇÃO em metrics.lua)
 
   for _, object in ipairs(objects) do
     local tab = tab_for(object)
