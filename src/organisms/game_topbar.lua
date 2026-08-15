@@ -112,7 +112,7 @@ return function(s, opts)
     text   = "RADICAL // GAME MODE",
     font   = ft.game_wordmark,
     valign = "center",
-    halign = "center",
+    align  = "center", -- o slot do meio do align estica o child; o textbox centra o texto
     widget = wibox.widget.textbox,
   }
   local wordmark_fg = wibox.widget { wordmark, fg = p.a(p.glow_soft, 0.55), widget = wibox.container.background }
@@ -151,10 +151,17 @@ return function(s, opts)
     on_click   = function() awesome.emit_signal("module::powermenu:show") end,
   }
 
+  -- A FITA DIREITA no feitio EXACTO da barra rasa (control_center): fixed de
+  -- spacing ZERO e tuck NEGATIVO no flanco do filho seguinte — jamais spacing
+  -- negativo no fixed com invólucro por fóra, que EMUDECIA a pintura do
+  -- primeiro filho (bisecção no Xephyr: place/align sobre fixed{-tip} = relógio
+  -- mudo; o mesmo fixed cru pinta). A centragem vertical é margin top de
+  -- (BAR_H-TAB_H)/2 por filho — margin é o invólucro fiel da casa. — Braga Us.
+  local V_OFF = math.floor((BAR_H - TAB_H) / 2)
   local right = wibox.widget {
-    clock_seg,
-    power_seg,
-    spacing = -dpi(TIP),
+    { clock_seg, top = V_OFF, bottom = V_OFF, widget = wibox.container.margin },
+    { power_seg, top = V_OFF, bottom = V_OFF, left = -dpi(TIP), widget = wibox.container.margin },
+    spacing = 0,
     layout  = wibox.layout.fixed.horizontal,
   }
 
@@ -170,12 +177,16 @@ return function(s, opts)
     height  = BAR_H,
     bg      = p.a(p.base, p.alpha.bar),
   }
+  -- CENTRAGEM VERTICAL pelo centrador do chevron_seg (immune á JANELA DA
+  -- MORTE do align expand="none", que perdia o meio quando o fit caía no vão
+  -- (h-2, h) — era ISSO que emudecia o relógio; vide o lemma na molécula).
+  local vcenter = chevron_seg.vcenter
   bar:setup {
     {
       {
-        { list, valign = "center", widget = wibox.container.place },
-        { wordmark_fg, valign = "center", halign = "center", widget = wibox.container.place },
-        { right, valign = "center", widget = wibox.container.place },
+        vcenter(list),
+        vcenter(wordmark_fg),
+        right, -- CRUA no slot (vide o escólio da fita direita, supra)
         expand = "inside",
         layout = wibox.layout.align.horizontal,
       },
@@ -215,7 +226,7 @@ return function(s, opts)
   s:connect_signal("property::geometry", on_geometry)
 
   -- ── A API DO GAME_MODE ────────────────────────────────────────────────────
-  local api = { bar = bar }
+  local api = { bar = bar, clock_tb = clock_tb }
 
   function api:start()
     clock_tb.text = os.date("%H:%M:%S") -- acerta ANTES de mostrar (sem "--:--:--" á vista)

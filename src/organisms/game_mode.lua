@@ -31,6 +31,13 @@ return function(s, deps)
   local agenda   = deps.agenda -- retorno de src.organisms.global_agenda (obrigatório)
   local TAG_NAME = (user_vars.global_agenda and user_vars.global_agenda.tag) or "GLOBAL AGENDA"
 
+  -- ── GUARD DE RELOAD (precedente: control_center s._top_bar) ──────────────
+  -- Ao re-carregar o config, a instância anterior soltaria wiboxes fantasmas e
+  -- timers órfãos: desliga-se-a por inteiro antes de erguer a nova.
+  if s._game_topbar    then s._game_topbar:stop()    end
+  if s._game_telemetry then s._game_telemetry:stop() end
+  if s._game_loader    then s._game_loader:hide()    end
+
   local topbar, telemetry, loader -- preguiçosos (1ª entrada)
   local ttl_timer
   local active = false
@@ -45,6 +52,9 @@ return function(s, deps)
     topbar    = require("src.organisms.game_topbar")(s, nav)
     telemetry = require("src.organisms.game_telemetry")(s, nav)
     loader    = require("src.organisms.game_loader")(s)
+    -- refs no écran: (a) GUARD DE RELOAD — a instância anterior deve morrer
+    -- antes da nova (vide o guard no topo d'esta fábrica); (b) instrumentação.
+    s._game_topbar, s._game_telemetry, s._game_loader = topbar, telemetry, loader
     if agenda and agenda.on_progress then
       -- o hook REPETE o estado em vôo ao registrar (vide global_agenda), donde
       -- nem o progresso do arranque se perde, nem o loader fica órfão de ready.

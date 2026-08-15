@@ -172,36 +172,52 @@ return function(s, opts)
       and shapes.powerline({ tip = TIP_LG, flat_left = false })
       or  shapes.powerline({ tip = TIP_LG, socket = true })
 
-    -- miolo v950->abyss e aresta glow_soft->v700 (a "seta" do kit, attic:272-306);
-    -- gradientes construídos UMA vez á altura fixa do deck (não anima).
-    local inner_h = dpi(DECK_H)
+    -- miolo v950->abyss e aresta glow_soft->v700 (a "seta" do kit, attic:272-306).
+    -- LEMMA DA TELA GRAVADA nas MOLDURAS: o set_phase dos gráficos suja a sua
+    -- região 60x/s, e os bgimage POR TRÁS d'ella (gradiente + scanlines do
+    -- módulo inteiro) interceptam a região — sem memo, re-riscavam-se a cada
+    -- quadro (medido: ~75% de um core no deck). Grava-se UMA vez por medida
+    -- e blita-se, como na decoração do mil_panel. — Braga Us.
+    local CAIRO = require("lgi").cairo
+    local function memo_bgimage(render)
+      local surf, mw, mh
+      return function(_, cr, w, h)
+        if not surf or mw ~= w or mh ~= h then
+          surf = CAIRO.ImageSurface(CAIRO.Format.ARGB32, math.ceil(w), math.ceil(h))
+          render(CAIRO.Context(surf), w, h)
+          mw, mh = w, h
+        end
+        cr:set_source_surface(surf, 0, 0)
+        cr:paint()
+      end
+    end
     local inner_grad = gears.color {
-      type = "linear", from = { 0, 0 }, to = { 0, inner_h },
+      type = "linear", from = { 0, 0 }, to = { 0, dpi(DECK_H) },
       stops = { { 0, p.a(p.v950, 0.94) }, { 1, p.a(p.abyss, 0.97) } },
     }
     local frame_grad = gears.color {
-      type = "linear", from = { 0, 0 }, to = { 0, inner_h },
+      type = "linear", from = { 0, 0 }, to = { 0, dpi(DECK_H) },
       stops = { { 0, p.a(p.glow_soft, 0.8) }, { 1, p.a(p.v700, 0.8) } },
     }
     local inner = wibox.widget {
       body,
       bg      = p.transparent,
       shape   = shape_fn,
-      bgimage = function(_, cr, w, h)
+      bgimage = memo_bgimage(function(cr, w, h)
         cr:set_source(inner_grad)
         cr:rectangle(0, 0, w, h); cr:fill()
         shapes.scanlines(cr, w, h, { color = cfg.colors[1], alpha = 0.03, spacing = dpi(3) })
-      end,
+      end),
       widget = wibox.container.background,
     }
     local frame = wibox.widget {
       { inner, margins = dpi(mt.mon_edge or 2), widget = wibox.container.margin },
       bg      = p.transparent,
       shape   = shape_fn,
-      bgimage = function(_, cr, w, h)
+      bgimage = memo_bgimage(function(cr, w, h)
         cr:set_source(frame_grad)
         cr:rectangle(0, 0, w, h); cr:fill()
-      end,
+      end),
       widget = wibox.container.background,
     }
 
@@ -455,12 +471,11 @@ echo "CORES:$(nproc 2>/dev/null)"
     height  = dpi(DECK_H),
     bg      = p.base,
   }
+  -- NADA de stack aqui: o stack ESTICA todo filho á geometria plena (um
+  -- background nu de forced_height=2 vira lençol de horizonte sobre o deck
+  -- inteiro — visto no Xephyr). align.vertical: régua de 2px fixa no TOPO,
+  -- fileira de módulos esticada ao resto (expand="inside"). — Braga Us.
   deck:setup {
-    {
-      wibox.widget(row),
-      top = dpi(2), -- sob a régua do horizonte
-      widget = wibox.container.margin,
-    },
     {
       -- a régua do HORIZONTE no topo do deck (a orla que encara o baralho)
       forced_height = dpi(2),
@@ -470,7 +485,10 @@ echo "CORES:$(nproc 2>/dev/null)"
       },
       widget = wibox.container.background,
     },
-    layout = wibox.layout.stack,
+    wibox.widget(row),
+    nil,
+    expand = "inside",
+    layout = wibox.layout.align.vertical,
   }
 
   -- a roda sobre o deck também navega o baralho da agenda

@@ -536,9 +536,11 @@ return function(s)
     local dq = string.format("%q", frames_dir)
     -- No mesmo fork: cura-se o delays.txt se faltar (caches de antes d'esta
     -- emenda), lê-se-o, e conta-se os PNGs — separados pelo marcador @@N.
+    -- .done: cache sem o marcador = convert interrompido a meio (queda de luz)
+    -- -> re-extrai, jamais toca cyclo truncado (mesma cura do fundo da agenda).
     local check_cmd = string.format(
-      "[ -s %sdelays.txt ] || identify -format '%%T ' %q > %sdelays.txt 2>/dev/null; cat %sdelays.txt 2>/dev/null; echo '@@N'; ls %s*.png 2>/dev/null | wc -l",
-      dq, launcher_gif_path, dq, dq, dq)
+      "[ -s %sdelays.txt ] || identify -format '%%T ' %q > %sdelays.txt 2>/dev/null; cat %sdelays.txt 2>/dev/null; echo '@@N'; [ -f %s.done ] && ls %s*.png 2>/dev/null | wc -l || echo 0",
+      dq, launcher_gif_path, dq, dq, dq, dq)
     awful.spawn.easy_async_with_shell(check_cmd, function(stdout)
       stdout = stdout or ""
       for t in (stdout:match("^(.-)@@N") or ""):gmatch("%d+") do
@@ -554,8 +556,8 @@ return function(s)
         load_surfaces_async(paths)
       else
         local extract_cmd = string.format(
-          "mkdir -p %s && convert %q -coalesce -gravity center -crop 520x460+0+0 +repage -resize %dx%d^ -gravity center -extent %dx%d %sframe_%%04d.png 2>/dev/null; identify -format '%%T ' %q > %sdelays.txt 2>/dev/null; cat %sdelays.txt 2>/dev/null; echo '@@N'; ls %s*.png 2>/dev/null | wc -l",
-          dq, launcher_gif_path, GIF_PX, GIF_PX, GIF_PX, GIF_PX, dq, launcher_gif_path, dq, dq, dq
+          "mkdir -p %s && { convert %q -coalesce -gravity center -crop 520x460+0+0 +repage -resize %dx%d^ -gravity center -extent %dx%d %sframe_%%04d.png 2>/dev/null && touch %s.done; }; identify -format '%%T ' %q > %sdelays.txt 2>/dev/null; cat %sdelays.txt 2>/dev/null; echo '@@N'; ls %s*.png 2>/dev/null | wc -l",
+          dq, launcher_gif_path, GIF_PX, GIF_PX, GIF_PX, GIF_PX, dq, dq, launcher_gif_path, dq, dq, dq
         )
         awful.spawn.easy_async_with_shell(extract_cmd, function(out)
           out = out or ""

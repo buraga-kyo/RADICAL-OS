@@ -377,7 +377,12 @@ return function(s)
     if gif_requested then return end
     gif_requested = true
     local dq = string.format("%q", FRAMES_DIR)
-    awful.spawn.easy_async_with_shell("ls " .. dq .. "*.png 2>/dev/null | wc -l", function(stdout)
+    -- O MARCADOR .done: um convert INTERROMPIDO (queda de luz, kill) deixa
+    -- PNGs parciaes que a contagem nua aceitaria como cache válido — e o cyclo
+    -- tocaria truncado para sempre. Só ha cache havendo o marcador.
+    awful.spawn.easy_async_with_shell(
+      "[ -f " .. dq .. ".done ] && ls " .. dq .. "*.png 2>/dev/null | wc -l || echo 0",
+      function(stdout)
       local cached = tonumber(stdout:match("%d+")) or 0
       local function collect(n)
         local paths = {}
@@ -391,9 +396,11 @@ return function(s)
       else
         gif_total, gif_done = 0, 0 -- indeterminado: o convert ainda lavra
         notify_progress("A EXTRAHIR OS QUADROS")
+        -- o `&& touch .done` é DEPENDÊNCIA SEMÂNTICA (marca só o convert são),
+        -- não a fusão de membros independentes que a regra do ';' proscreve.
         local cmd = string.format(
-          "mkdir -p %s && convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null; ls %s*.png 2>/dev/null | wc -l",
-          dq, GIF_PATH, dq, dq)
+          "mkdir -p %s && { convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && touch %s.done; }; ls %s*.png 2>/dev/null | wc -l",
+          dq, GIF_PATH, dq, dq, dq)
         awful.spawn.easy_async_with_shell(cmd, function(out)
           local n = tonumber(out:match("%d+")) or 0
           if n > 0 then
