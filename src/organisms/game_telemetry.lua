@@ -39,9 +39,9 @@ local Icon  = require("src.tools.icons")
 local GLib  = require("lgi").GLib
 
 local GM       = (user_vars and user_vars.game_mode) or {}
--- fps omittido = a taxa nativa do monitor («tudo FLUIDO SEM DELAY»)
-local FPS      = tonumber(GM.fps)
-  or tonumber(user_vars.performance and user_vars.performance.refresh_rate) or 60
+-- O graphico só acorda quando pode produzir deslocamento perceptível; a taxa
+-- do monitor não governa uma série cujas amostras chegam uma vez por segundo.
+local FPS      = math.max(12, tonumber(GM.graph_fps) or 30)
 local DECK_H   = tonumber(GM.deck_h) or 53
 local INTERVAL = tonumber(GM.sample_interval) or 1
 local HEAVY    = math.max(1, math.floor(tonumber(GM.heavy_mult) or 2))
