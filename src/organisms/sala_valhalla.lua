@@ -41,6 +41,12 @@ return function(opcoes)
     }, zona, largura)
   end
 
+  adicionar("capital", "CAPITAL", "capital", modelo.data)
+  adicionar("recuperacao", "APOIO", "recuperacao")
+  adicionar("aniversario", "HORIZONTE", "aniversario")
+  adicionar("calendario", "CALENDÁRIO", "calendario")
+  adicionar("contrato", "CONTRATO DE HOJE", "contrato", modelo.data)
+
   plano._sala_modelo = modelo
   plano._sala_adicionar = adicionar
   return plano
