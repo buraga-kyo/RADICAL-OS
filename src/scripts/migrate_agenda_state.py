@@ -7,7 +7,10 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-from agenda_ledger import FUSO, appender_evento, gerar_ulid, ler_eventos
+try:
+    from .agenda_ledger import FUSO, appender_evento, gerar_ulid, ler_eventos
+except ImportError:
+    from agenda_ledger import FUSO, appender_evento, gerar_ulid, ler_eventos
 
 
 # § 1. O pergaminho Lua é determinístico e o campo procurado é numérico. A
