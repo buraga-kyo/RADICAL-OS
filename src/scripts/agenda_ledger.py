@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Livro append-only da GLOBAL AGENDA, executado fóra do laço do WM."""
 
+import argparse
 import json
 import math
 import os
@@ -77,3 +78,41 @@ def appender_evento(evento: dict, raiz: Path) -> Path:
     finally:
         os.close(descritor)
     return caminho
+
+
+# § 5. Reúne os termos da linha no instante do processo auxiliar. O metadata
+# chega como JSON por contracto externo, mas só entra no livro após ser objecto.
+def construir_evento(argumentos: argparse.Namespace) -> dict:
+    """Forma um evento completo a partir dos argumentos já interpretados."""
+    return {
+        "id": gerar_ulid(),
+        "ts": datetime.now(FUSO).isoformat(timespec="seconds"),
+        "frente": argumentos.frente,
+        "tipo": argumentos.tipo,
+        "valor": argumentos.valor,
+        "origem": argumentos.origem,
+        "meta": json.loads(argumentos.meta_json),
+    }
+
+
+# § 6. Define a fronteira de processo chamada por awful.spawn com vector de
+# argumentos, sem shell. A saída é uma só linha, própria para a resposta assíncrona.
+def main() -> None:
+    """Interpreta o comando append e devolve o evento confirmado."""
+    dados = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    analisador = argparse.ArgumentParser(description=__doc__)
+    analisador.add_argument("append", choices=["append"])
+    analisador.add_argument("--frente", required=True, choices=sorted(FRENTES))
+    analisador.add_argument("--tipo", required=True)
+    analisador.add_argument("--valor", required=True, type=float)
+    analisador.add_argument("--origem", required=True, choices=sorted(ORIGENS))
+    analisador.add_argument("--meta-json", default="{}")
+    analisador.add_argument("--raiz", type=Path, default=dados / "radical/agenda")
+    argumentos = analisador.parse_args()
+    evento = construir_evento(argumentos)
+    caminho = appender_evento(evento, argumentos.raiz)
+    print(json.dumps({"evento": evento, "caminho": str(caminho)}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
