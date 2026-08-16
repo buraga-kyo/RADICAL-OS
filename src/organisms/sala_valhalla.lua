@@ -2,6 +2,7 @@
 
 local wibox = require("wibox")
 local geometria = require("src.theme.geometria_valhalla")
+local imagem = require("src.atoms.imagem")
 local painel = require("src.molecules.painel_valhalla")
 local lista = require("src.molecules.lista_valhalla")
 
@@ -46,6 +47,13 @@ return function(opcoes)
   adicionar("aniversario", "HORIZONTE", "aniversario")
   adicionar("calendario", "CALENDÁRIO", "calendario")
   adicionar("contrato", "CONTRATO DE HOJE", "contrato", modelo.data)
+
+  colocar(plano, painel {
+    titulo = "VIS",
+    direito = modelo.humor or "NEUTRA",
+    corpo = imagem { caminho = opcoes.retrato },
+    escala = escala,
+  }, "retrato", largura)
 
   plano._sala_modelo = modelo
   plano._sala_adicionar = adicionar
