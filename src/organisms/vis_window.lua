@@ -135,6 +135,11 @@ return function(s, opts)
     if type(ouvir) ~= "function" then return end
     ouvintes_estado[#ouvintes_estado + 1] = ouvir
     ouvir(estado)
+    return function()
+      for indice, atual in ipairs(ouvintes_estado) do
+        if atual == ouvir then table.remove(ouvintes_estado, indice); return end
+      end
+    end
   end
 
   -- Ergue o programma sómente se não houver cliente nem processo. A prova de
