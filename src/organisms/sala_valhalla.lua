@@ -48,12 +48,13 @@ return function(opcoes)
   adicionar("calendario", "CALENDÁRIO", "calendario")
   adicionar("contrato", "CONTRATO DE HOJE", "contrato", modelo.data)
 
-  colocar(plano, painel {
+  local painel_vis = painel {
     titulo = "VIS",
     direito = modelo.humor or "NEUTRA",
     corpo = imagem { caminho = opcoes.retrato },
     escala = escala,
-  }, "retrato", largura)
+  }
+  colocar(plano, painel_vis, "retrato", largura)
 
   adicionar("preparo", "EM PREPARO", "preparo", modelo.cronometro)
   colocar(plano, painel {
@@ -66,5 +67,8 @@ return function(opcoes)
 
   plano._sala_modelo = modelo
   plano._sala_adicionar = adicionar
+  plano._sala_definir_estado_vis = function(_, estado)
+    painel_vis._painel_direito:set_text(estado or "DESLIGADA")
+  end
   return plano
 end
