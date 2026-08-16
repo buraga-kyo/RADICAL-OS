@@ -64,6 +64,8 @@ local cache_manifest = require("src.tools.frame_cache_manifest")
 local frame_governor = require("src.tools.frame_governor")
 local agenda_rules = require("src.tools.agenda_rules")
 local agenda_alarm = require("src.tools.agenda_alarm")
+local modelo_sala = require("src.tools.modelo_sala")
+local sala_valhalla = require("src.organisms.sala_valhalla")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -1199,9 +1201,19 @@ return function(s)
     height  = H,
     bg      = p.base,
   }
+  local sala = sala_valhalla {
+    largura = W,
+    modelo = modelo_sala.formar(state, DATA, agenda_rules),
+    retrato = CONFIG_DIR .. "src/assets/vis/neutra.png",
+  }
+  local sala_com_margem = wibox.widget {
+    sala,
+    top = dpi(GM.topbar_h or 48), bottom = dpi(GM.deck_h or 58),
+    widget = wibox.container.margin,
+  }
   overlay:setup {
     bg_widget,
-    deck_layout,
+    sala_com_margem,
     layout = wibox.layout.stack,
   }
 
