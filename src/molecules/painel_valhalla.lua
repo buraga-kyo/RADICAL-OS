@@ -41,11 +41,14 @@ local function construir(opcoes)
     cabecalho, conteudo,
     layout = wibox.layout.fixed.vertical,
   }
-  return wibox.widget {
+  local resultado = wibox.widget {
     superficie_pixel { escala = escala, realce = opcoes.realce },
     frente,
     layout = wibox.layout.stack,
   }
+  resultado._painel_direito = direito
+  resultado._painel_corpo = opcoes.corpo
+  return resultado
 end
 
 return setmetatable({}, { __call = function(_, opcoes) return construir(opcoes) end })
