@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """Livro append-only da GLOBAL AGENDA, executado fóra do laço do WM."""
 
+import json
 import math
+import os
 import secrets
 import time
 from datetime import datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ALFABETO = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
@@ -54,3 +57,23 @@ def validar_evento(evento: dict) -> None:
         raise ValueError("valor não é número finito")
     if not isinstance(evento["meta"], dict):
         raise ValueError("meta não é objecto")
+
+
+# § 4. Appende uma linha por meio de uma única escripta O_APPEND. A chamada
+# pertence a um processo auxiliar; logo, fsync jamais immobiliza o laço do WM.
+def appender_evento(evento: dict, raiz: Path) -> Path:
+    """Valida e appende atomicamente um evento no volume mensal."""
+    validar_evento(evento)
+    instante = datetime.fromisoformat(evento["ts"])
+    raiz.mkdir(parents=True, exist_ok=True, mode=0o700)
+    caminho = raiz / f"eventos-{instante:%Y-%m}.jsonl"
+    linha = (json.dumps(evento, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+    descritor = os.open(caminho, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        escritos = os.write(descritor, linha)
+        if escritos != len(linha):
+            raise OSError(f"append parcial: {escritos} de {len(linha)} bytes")
+        os.fsync(descritor)
+    finally:
+        os.close(descritor)
+    return caminho
