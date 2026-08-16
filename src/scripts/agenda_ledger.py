@@ -100,6 +100,36 @@ def ler_eventos(raiz: Path) -> list[dict]:
     return eventos
 
 
+# § 6. Dobra o livro sem consultar relógio, rede ou estado anterior. O mesmo
+# conjunto ordenado de linhas produz, portanto, a mesma imagem em toda machina.
+def dobrar_eventos(eventos: list[dict]) -> dict:
+    """Deriva contagens, séries diárias, XP e gasto exclusivamente do ledger."""
+    estado = {"_schema": 2, "eventos": 0, "xp": 0, "gasto": 0,
+              "dias": {}, "origens": {"medido": 0, "declarado": 0},
+              "ultimo_por_frente": {}}
+    vistos = set()
+    for evento in eventos:
+        if evento["id"] in vistos:
+            raise ValueError(f"ULID duplicado: {evento['id']}")
+        vistos.add(evento["id"])
+        estado["eventos"] += 1
+        estado["origens"][evento["origem"]] += 1
+        dia = evento["ts"][:10]
+        frente = evento["frente"]
+        estado["dias"].setdefault(dia, {}).setdefault(frente, 0)
+        estado["dias"][dia][frente] += evento["valor"]
+        estado["ultimo_por_frente"][frente] = evento["ts"]
+        estado["xp"] += evento["meta"].get("xp", 0)
+        if evento["tipo"] == "gasto":
+            estado["gasto"] += evento["valor"]
+        if evento["tipo"] == "migracao_estado":
+            legado = evento["meta"].get("estado", {})
+            estado["xp"] += legado.get("xp", 0)
+            estado["gasto"] += legado.get("gasto", 0)
+    estado["moedas"] = max(0, estado["xp"] // 5 - estado["gasto"])
+    return estado
+
+
 # § 5. Reúne os termos da linha no instante do processo auxiliar. O metadata
 # chega como JSON por contracto externo, mas só entra no livro após ser objecto.
 def construir_evento(argumentos: argparse.Namespace) -> dict:
