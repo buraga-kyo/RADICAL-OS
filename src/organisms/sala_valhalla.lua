@@ -56,7 +56,11 @@ return function(opcoes)
   }, "retrato", largura)
 
   adicionar("preparo", "EM PREPARO", "preparo", modelo.cronometro)
-  adicionar("dialogo", "VIS", "dialogo", modelo.estado_da_vis)
+  colocar(plano, painel {
+    titulo = "VIS", direito = modelo.estado_da_vis,
+    corpo = opcoes.dialogo or corpo(modelo, "dialogo", escala),
+    escala = escala,
+  }, "dialogo", largura)
   adicionar("balcao", "O BALCÃO", "frentes", "1–7 DOSA")
   adicionar("diario", "DIÁRIO DE BORDO", "diario", "90 DIAS")
 
