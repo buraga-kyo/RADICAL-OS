@@ -109,6 +109,7 @@ user_vars = {
     -- Padrão do `pgrep -f` que prova se o processo já corre (guarda contra
     -- erguer duas VIS).
     marca   = "stage-tamagotchi",
+    arquivo_log = home .. "/.cache/awesome/vis_boot.log",
   },
 
   -- ─────────────────────────────────────────────────────────────────────────

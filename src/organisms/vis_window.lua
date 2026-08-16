@@ -37,6 +37,7 @@
 
 local awful = require("awful")
 local gears = require("gears")
+local criar_observador = require("src.tools.observador_arranque_vis")
 
 -- Funcção auxiliar de Braga Us: verdadeiro se a cadeia `s` casa, sem distinguir
 -- caixa, com qualquer dos padrões do rol. Domínio: cadeia (ou nada) e rol de
@@ -66,6 +67,15 @@ return function(s, opts)
   local a_erguer = false -- guarda contra invocação dupla durante o arranque
   local estado = "DESLIGADA"
   local ouvintes_estado = {}
+  local ouvintes_progresso = {}
+  local ultimo_progresso = { percentual = 0, fase = "DESLIGADA", texto = "", segundos = 0 }
+  local observador = criar_observador {
+    arquivo = assert(opts.arquivo_log, "registro de arranque da VIS ausente"),
+    ao_mudar = function(dado)
+      ultimo_progresso = dado
+      for _, ouvir in ipairs(ouvintes_progresso) do ouvir(dado) end
+    end,
+  }
 
   local function mudar_estado(novo)
     if estado == novo then return end
@@ -142,6 +152,19 @@ return function(s, opts)
     end
   end
 
+  -- § Inscreve um ouvinte e entrega-lhe immediatamente o último retrato, de
+  -- sorte que a sala tardia não espere novo evento. Retorna o desligador exacto.
+  function api:on_progress(ouvir)
+    if type(ouvir) ~= "function" then return end
+    ouvintes_progresso[#ouvintes_progresso + 1] = ouvir
+    ouvir(ultimo_progresso)
+    return function()
+      for indice, atual in ipairs(ouvintes_progresso) do
+        if atual == ouvir then table.remove(ouvintes_progresso, indice); return end
+      end
+    end
+  end
+
   -- Ergue o programma sómente se não houver cliente nem processo. A prova de
   -- existência faz-se por `pgrep -f`, assynchrona — jámais io.popen.
   function api:ensure_running()
@@ -181,6 +204,7 @@ return function(s, opts)
     client.disconnect_signal("manage", ao_gerir)
     s:disconnect_signal("property::geometry", ao_mudar_geometria)
     ouvintes_estado = {}
+    ouvintes_progresso = {}
     cliente = nil
   end
 
