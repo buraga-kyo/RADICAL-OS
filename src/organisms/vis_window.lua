@@ -66,6 +66,8 @@ return function(s, opts)
   local cliente          -- o cliente vivo da VIS, se já apareceu
   local visivel = false  -- se o balcão está á vista (rege occultação)
   local a_erguer = false -- guarda contra invocação dupla durante o arranque
+  local a_encerrar = false
+  local pid_do_grupo
   local estado = "DESLIGADA"
   local ouvintes_estado = {}
   local ouvintes_progresso = {}
@@ -77,6 +79,31 @@ return function(s, opts)
       for _, ouvir in ipairs(ouvintes_progresso) do ouvir(dado) end
     end,
   }
+
+  -- Encerra somente a sessão criada para a VIS. TERM concede dous segundos
+  -- para o Electron gravar seu estado; KILL alcança filhos que não cooperem.
+  local function encerrar_grupo(grupo)
+    grupo = tonumber(grupo)
+    if not grupo or grupo < 2 or a_encerrar then return end
+    a_encerrar, a_erguer = true, false
+    local ordem = string.format(
+      "kill -TERM -- -%d 2>/dev/null; for n in 1 2 3 4; do "
+      .. "kill -0 -- -%d 2>/dev/null || exit 0; sleep .5; done; "
+      .. "kill -KILL -- -%d 2>/dev/null || true", grupo, grupo, grupo)
+    awful.spawn.easy_async_with_shell(ordem, function()
+      a_encerrar, pid_do_grupo = false, nil
+      if visivel then api:ensure_running() end
+    end)
+  end
+
+  -- Descobre o grupo pelo cliente adoptado após recarga do Awesome; em arranque
+  -- normal o próprio PID retornado pelo lançador já é o chefe da sessão.
+  local function encerrar(c)
+    if pid_do_grupo then encerrar_grupo(pid_do_grupo); return end
+    if not (c and c.valid and c.pid) then return end
+    awful.spawn.easy_async({ "ps", "-o", "pgid=", "-p", tostring(c.pid) },
+      function(saida) encerrar_grupo(saida:match("%d+")) end)
+  end
 
   local function mudar_estado(novo)
     if estado == novo then return end
@@ -177,9 +204,13 @@ return function(s, opts)
       function(saida)
         if saida:find("morta") then
           local arranque = string.format("(%s) > %q 2>&1", CMD, opts.arquivo_log)
-          awful.spawn.with_shell(arranque)
+          pid_do_grupo = awful.spawn.with_shell(arranque)
         else
-          a_erguer = false -- já corre; o cliente há-de chegar pelo `manage`
+          a_erguer = false
+          gears.timer.start_new(1, function()
+            if visivel and not api:client() then api:ensure_running() end
+            return false
+          end)
         end
       end)
   end
@@ -188,6 +219,7 @@ return function(s, opts)
     visivel = true
     mudar_estado("CARREGANDO")
     observador:iniciar()
+    if a_encerrar then return end
     self:ensure_running()
     local c = self:client()
     if c then
@@ -200,7 +232,8 @@ return function(s, opts)
     mudar_estado("DESLIGADA")
     observador:parar()
     local c = self:client()
-    if c then c.hidden = true end   -- o Electron suspende a pintura; CPU zero
+    if c then c.hidden = true end
+    encerrar(c)
   end
 
   local function ao_mudar_geometria() if visivel then assentar(cliente) end end
