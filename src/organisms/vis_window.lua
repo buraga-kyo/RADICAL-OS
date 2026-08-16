@@ -115,6 +115,7 @@ return function(s, opts)
     if tag_agenda then c:tags({ tag_agenda }) end
     assentar(c)
     c.hidden = not visivel
+    if visivel then observador:concluir() else observador:parar() end
     mudar_estado(visivel and "PRONTA" or "DESLIGADA")
     c:connect_signal("unmanage", function()
       if cliente == c then
@@ -174,7 +175,8 @@ return function(s, opts)
       string.format("pgrep -f %q >/dev/null 2>&1 && echo viva || echo morta", MARCA),
       function(saida)
         if saida:find("morta") then
-          awful.spawn.with_shell(CMD)
+          local arranque = string.format("(%s) > %q 2>&1", CMD, opts.arquivo_log)
+          awful.spawn.with_shell(arranque)
         else
           a_erguer = false -- já corre; o cliente há-de chegar pelo `manage`
         end
@@ -184,14 +186,18 @@ return function(s, opts)
   function api:start()
     visivel = true
     mudar_estado("CARREGANDO")
+    observador:iniciar()
     self:ensure_running()
     local c = self:client()
-    if c then c.hidden = false; assentar(c); mudar_estado("PRONTA") end
+    if c then
+      c.hidden = false; assentar(c); observador:concluir(); mudar_estado("PRONTA")
+    end
   end
 
   function api:stop()
     visivel = false
     mudar_estado("DESLIGADA")
+    observador:parar()
     local c = self:client()
     if c then c.hidden = true end   -- o Electron suspende a pintura; CPU zero
   end
