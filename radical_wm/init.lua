@@ -14,6 +14,7 @@
 local awful = require("awful")
 local dpi = require("beautiful").xresources.apply_dpi
 local mt = require("src.theme.metrics")
+local geometria_valhalla = require("src.theme.geometria_valhalla")
 -- (Sahiram com o painel INTERNATIONAL: `wibox`, que lhe compunha o corpo; `panel`, que lhe
 --  dava a moldura; `Icon`, que lhe punha o relógio ao canto; e a palette `p`, que sómente
 --  a esse ícone emprestava a sua tinta. Este manuscripto, ora, nada mais compõe por si —
@@ -214,6 +215,32 @@ awful.screen.connect_for_each_screen(
     -- ao signal property::selected e só se manifesta na tag homónima; nas
     -- demais áreas de trabalho tudo permanece tal e qual está. -----
     if s.game_mode and s.game_mode.destroy then s.game_mode:destroy() end
+    if s.vis_window and s.vis_window.destroy then s.vis_window:destroy() end
+    local opcoes_vis = user_vars.vis or {}
+    local nome_da_agenda = (user_vars.global_agenda and user_vars.global_agenda.tag)
+      or "GLOBAL AGENDA"
+    local function tag_da_agenda()
+      for _, etiqueta in ipairs(s.tags) do
+        if etiqueta.name == nome_da_agenda then return etiqueta end
+      end
+    end
+    local function caixa_da_vis()
+      local tela = s.geometry
+      local zona = geometria_valhalla.resolver("retrato", tela.width)
+      return {
+        x = tela.x + zona.x,
+        y = tela.y + dpi((user_vars.game_mode or {}).topbar_h or 48) + zona.y,
+        width = zona.width,
+        height = zona.height,
+      }
+    end
+    s.vis_window = require("src.organisms.vis_window")(s, {
+      classes = opcoes_vis.classes,
+      cmd = opcoes_vis.cmd,
+      marca = opcoes_vis.marca,
+      geometry = caixa_da_vis,
+      tag = tag_da_agenda,
+    })
     if s.global_agenda and s.global_agenda.destroy then s.global_agenda:destroy() end
     s.global_agenda = require("src.organisms.global_agenda")(s)
 
