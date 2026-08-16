@@ -56,6 +56,7 @@ return function(s, opts)
   local CLASSES = opts.classes or { "VIS" }
   local CMD     = opts.cmd
   local MARCA   = opts.marca or CMD
+  local MARCA_PGREP = MARCA and MARCA:gsub("([%w])", "[%1]", 1)
   local geometria = opts.geometry or function()
     local g = s.geometry
     return { x = g.x, y = g.y, width = g.width, height = g.height }
@@ -172,7 +173,7 @@ return function(s, opts)
     if self:client() or a_erguer or not CMD then return end
     a_erguer = true
     awful.spawn.easy_async_with_shell(
-      string.format("pgrep -f %q >/dev/null 2>&1 && echo viva || echo morta", MARCA),
+      string.format("pgrep -f %q >/dev/null 2>&1 && echo viva || echo morta", MARCA_PGREP),
       function(saida)
         if saida:find("morta") then
           local arranque = string.format("(%s) > %q 2>&1", CMD, opts.arquivo_log)
