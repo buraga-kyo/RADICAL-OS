@@ -105,9 +105,9 @@ user_vars = {
     classes = { "VIS" },
     -- Linha que a ergue. Em desenvolvimento, o servidor do electron-vite; ao
     -- empacotar-se a aplicação, trocar pelo binário.
-    cmd     = "export PATH=" .. home .. "/.npm-global/bin:$PATH && cd "
-      .. home .. "/Documentos/airi && "
-      .. home .. "/.npm-global/bin/pnpm dev:tamagotchi",
+    cmd     = "export PATH=" .. home .. "/.npm-global/bin:$PATH && "
+      .. home .. "/.config/awesome/src/scripts/vis_runtime.sh "
+      .. home .. "/Documentos/airi",
     -- Padrão do `pgrep -f` que prova se o processo já corre (guarda contra
     -- erguer duas VIS).
     marca   = "stage-tamagotchi",
