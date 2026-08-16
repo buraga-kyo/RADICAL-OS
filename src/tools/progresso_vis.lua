@@ -3,10 +3,13 @@
 local M = {}
 
 local MARCOS = {
+  { "[VIS-CACHE] PRIMEIRA CONSTRUÇÃO", 5, "PRIMEIRA CONSTRUÇÃO" },
   { "vite v", 10, "PREPARANDO COMPILADOR" },
   { "electron main process built successfully", 35, "NÚCLEO COMPILADO" },
   { "electron preload scripts built successfully", 50, "PONTE COMPILADA" },
   { "dev server running for the electron renderer", 65, "INTERFACE SERVIDA" },
+  { "[VIS-CACHE] CACHE VALIDADO", 68, "CACHE VALIDADO" },
+  { "[VIS-CACHE] INICIANDO ARTEFACTO", 72, "INICIANDO ARTEFACTO" },
   { "starting electron app", 72, "ELECTRON INICIADO" },
   { "BEFORE RUN provide: windows:main", 82, "CONSTRUINDO JANELA" },
   { "RUN        provide: windows:main", 92, "JANELA CONSTRUÍDA" },
