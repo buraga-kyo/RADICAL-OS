@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from agenda_ledger import appender_evento, gerar_ulid, validar_evento
+from agenda_ledger import appender_evento, dobrar_eventos, gerar_ulid, validar_evento
 
 
 class ProvasDoLedger(unittest.TestCase):
@@ -35,6 +35,17 @@ class ProvasDoLedger(unittest.TestCase):
         evento["frente"] = "suposta"
         with self.assertRaises(ValueError):
             validar_evento(evento)
+
+    # § A imagem derivada não consulta estado exterior e recusa a mesma chave
+    # duas vezes, donde a repetição exacta do calculo permanece demonstrável.
+    def test_fold_e_deterministico(self) -> None:
+        evento = self.evento()
+        evento["meta"] = {"xp": 10}
+        primeira = dobrar_eventos([evento])
+        self.assertEqual(primeira, dobrar_eventos([evento]))
+        self.assertEqual(10, primeira["xp"])
+        with self.assertRaises(ValueError):
+            dobrar_eventos([evento, evento])
 
     @staticmethod
     def evento() -> dict:
