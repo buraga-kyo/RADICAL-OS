@@ -34,14 +34,16 @@ local ft    = require("src.theme.typography")
 local mt    = require("src.theme.metrics")
 local shapes     = require("src.tools.shapes")
 local format     = require("src.tools.format")
+local proc_sampler = require("src.tools.proc_sampler")
 local line_graph = require("src.molecules.line_graph")
 local Icon  = require("src.tools.icons")
 local GLib  = require("lgi").GLib
 
 local GM       = (user_vars and user_vars.game_mode) or {}
--- fps omittido = a taxa nativa do monitor («tudo FLUIDO SEM DELAY»)
-local FPS      = tonumber(GM.fps)
-  or tonumber(user_vars.performance and user_vars.performance.refresh_rate) or 60
+local GRAPH_FPS_MODES = GM.graph_fps_modes or { tonumber(GM.graph_fps) or 30, 20, 12 }
+-- O graphico só acorda quando pode produzir deslocamento perceptível; a taxa
+-- do monitor não governa uma série cujas amostras chegam uma vez por segundo.
+local FPS      = math.max(12, tonumber(GRAPH_FPS_MODES[1]) or 30)
 local DECK_H   = tonumber(GM.deck_h) or 53
 local INTERVAL = tonumber(GM.sample_interval) or 1
 local HEAVY    = math.max(1, math.floor(tonumber(GM.heavy_mult) or 2))
@@ -274,8 +276,9 @@ return function(s, opts)
   local prev_cpu_total, prev_cpu_idle = nil, nil
   local prev_rx, prev_tx, prev_net_time = nil, nil, nil
   local last_gpu = 0
-  local tick, active = 0, false
+  local tick, active, geracao = 0, false, 0
   local last_sample_us = nil
+  local sonda_pesada_em_voo, sonda_rede_em_voo
 
   local function parse_cpu(out)
     out = out or ""
@@ -370,10 +373,12 @@ return function(s, opts)
         if fields[9] then tx_sum = tx_sum + fields[9] end
       end
     end
-    local now = os.time()
+    -- O relógio monotónico mede o intervallo real da sonda, sem degraus de um
+    -- segundo nem saltos quando o relógio civil é corrigido.
+    local instante = GLib.get_monotonic_time() / 1e6
     local up_rate, down_rate = 0, 0
     if prev_rx and prev_tx and prev_net_time then
-      local dt = now - prev_net_time
+      local dt = instante - prev_net_time
       if dt <= 0 then dt = INTERVAL end
       local d_rx, d_tx = rx_sum - prev_rx, tx_sum - prev_tx
       if d_rx < 0 then d_rx = 0 end
@@ -381,7 +386,7 @@ return function(s, opts)
       down_rate = d_rx / dt
       up_rate   = d_tx / dt
     end
-    prev_rx, prev_tx, prev_net_time = rx_sum, tx_sum, now
+    prev_rx, prev_tx, prev_net_time = rx_sum, tx_sum, instante
     mod_net.set_big("↓", format.rate(down_rate, "compact"), "/s")
     mod_net.set_cell(1, format.rate(down_rate, "compact"))
     mod_net.set_cell(2, format.rate(up_rate, "compact"))
@@ -389,7 +394,9 @@ return function(s, opts)
     mod_net.push(2, up_rate   / 1024) -- trás (lima): upload, escala partilhada
   end
 
-  local function update_net_extra()
+  local function update_net_extra(geracao_da_sonda)
+    if sonda_rede_em_voo then return end
+    sonda_rede_em_voo = geracao_da_sonda
     local script = [[
       GW=$(ip route 2>/dev/null | awk '/^default/{print $3; exit}')
       P=
@@ -400,7 +407,8 @@ return function(s, opts)
       echo "CONN:$(ss -tn 2>/dev/null | grep -c ESTAB)"
     ]]
     awful.spawn.easy_async_with_shell(script, function(out)
-      if not active then return end
+      if sonda_rede_em_voo == geracao_da_sonda then sonda_rede_em_voo = nil end
+      if not active or geracao_da_sonda ~= geracao then return end
       out = out or ""
       local ping = tonumber(out:match("PING:([%d%.]+)"))
       local conn = tonumber(out:match("CONN:(%d+)"))
@@ -410,9 +418,6 @@ return function(s, opts)
   end
 
   -- ── AS SONDAS FUNDIDAS (cópia do attic:857-901; regras no cabeçalho) ──────
-  local SAMPLE_1S = "echo '@@CPU'; cat /proc/stat 2>/dev/null | head -n 1; "
-                 .. "echo '@@MEM'; cat /proc/meminfo 2>/dev/null; "
-                 .. "echo '@@NET'; cat /proc/net/dev 2>/dev/null"
   local SAMPLE_HEAVY = [[
 echo '@@GPU'; nvidia-smi --query-gpu=utilization.gpu,temperature.gpu,clocks.current.graphics,memory.used,memory.total,fan.speed --format=csv,noheader,nounits 2>/dev/null
 echo '@@CPUX'
@@ -425,37 +430,40 @@ echo "CORES:$(nproc 2>/dev/null)"
 
   local function sample_tick()
     tick = tick + 1
-    awful.spawn.easy_async_with_shell(SAMPLE_1S, function(out)
-      if not active then return end
-      -- a âncora da FASE: o pouso REAL da amostra (não o disparo do timer),
-      -- de sorte que o jitter do fork não degraua a rolagem.
-      last_sample_us = GLib.get_monotonic_time()
-      out = out or ""
-      parse_cpu(out:match("@@CPU%s*(.-)@@MEM") or "")
-      parse_mem(out:match("@@MEM%s*(.-)@@NET") or "")
-      parse_net(out:match("@@NET%s*(.*)$") or "")
-      -- a GPU re-emitte a última leitura A CADA pouso: a série rola uniforme
-      -- ainda que o nvidia-smi só corra de HEAVY em HEAVY.
-      mod_gpu.push(1, last_gpu)
-    end)
-    if tick % HEAVY == 1 then
+    -- Cada leva recebe o sello da entrada corrente; respostas d'uma estadia
+    -- anterior morrem ainda que cheguem depois da reentrada na tag.
+    local geracao_da_sonda = geracao
+    local cpu_crua, memoria_crua, rede_crua = proc_sampler.amostrar()
+    last_sample_us = GLib.get_monotonic_time()
+    parse_cpu(cpu_crua)
+    parse_mem(memoria_crua)
+    parse_net(rede_crua)
+    mod_gpu.push(1, last_gpu)
+    if tick % HEAVY == 1 and not sonda_pesada_em_voo then
+      sonda_pesada_em_voo = geracao_da_sonda
       awful.spawn.easy_async_with_shell(SAMPLE_HEAVY, function(out)
-        if not active then return end
+        if sonda_pesada_em_voo == geracao_da_sonda then sonda_pesada_em_voo = nil end
+        if not active or geracao_da_sonda ~= geracao then return end
         out = out or ""
         parse_gpu(out:match("@@GPU%s*(.-)@@CPUX") or "")
         parse_cpu_extra(out:match("@@CPUX%s*(.*)$") or "")
       end)
-      update_net_extra()
+      update_net_extra(geracao_da_sonda)
     end
   end
 
   local sample_timer = gears.timer { timeout = INTERVAL, autostart = false, callback = sample_tick }
 
   -- ── O LAÇO DE RENDER (um só para os quatro gráficos) ──────────────────────
-  local render_timer = gears.timer {
+  local render_timer
+  render_timer = gears.timer {
     timeout   = 1 / FPS,
     autostart = false,
     callback  = function()
+      local modo = opts.quality_mode and opts.quality_mode() or 1
+      local fps = math.max(12, tonumber(GRAPH_FPS_MODES[modo]) or FPS)
+      if render_timer.timeout ~= 1 / fps then render_timer.timeout = 1 / fps end
+      if opts.deck_is_animating and opts.deck_is_animating() then return end
       if not last_sample_us then return end
       local f = (GLib.get_monotonic_time() - last_sample_us) / (INTERVAL * 1e6)
       for i = 1, #MODULES do MODULES[i].graph:set_phase(f) end
@@ -518,7 +526,7 @@ echo "CORES:$(nproc 2>/dev/null)"
 
   function api:start()
     if active then return end
-    active, tick = true, 0
+    active, tick, geracao = true, 0, geracao + 1
     sample_tick() -- amostra imediata (semeia contadores; a 2ª já produz deltas)
     sample_timer:start()
     render_timer:start()
@@ -536,6 +544,11 @@ echo "CORES:$(nproc 2>/dev/null)"
     prev_rx, prev_tx, prev_net_time = nil, nil, nil
     last_sample_us = nil
     deck.visible = false
+  end
+
+  function api:destroy()
+    self:stop()
+    s:disconnect_signal("property::geometry", on_geometry)
   end
 
   return api

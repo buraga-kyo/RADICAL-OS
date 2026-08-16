@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>VALHALLA — maquete da GLOBAL AGENDA</title>
+<link rel="stylesheet" href="valhalla.css">
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════════════════
+     MAQUETE DO BALCÃO — contrato visual da tag GLOBAL AGENDA.
+     Toda medida está em PIXEL DE ARTE (--px = 4 device px). Os retângulos
+     aqui são os mesmos que vão para o Lua: art 860x329 sobre device
+     3440x1316, entre a barra de 55px e o deck de 66px.
+     ══════════════════════════════════════════════════════════════════ -->
+
+<div id="dev">
+  <b>MAQUETE VALHALLA</b>
+  <label><input type="checkbox" id="t-fit" checked> ajustar à janela</label>
+  <label><input type="checkbox" id="t-grid"> grade de arte</label>
+  <label><input type="checkbox" id="t-zones"> rótulos de zona</label>
+  <label><input type="checkbox" id="t-scan" checked> scanlines / CRT</label>
+  <label><input type="checkbox" id="t-limpo"> ocultar LIMPO (modo visita)</label>
+  <button id="b-type">repetir fala</button>
+  <button id="b-face">trocar expressão</button>
+  <span id="dev-note">indicativo = contorno magenta tracejado</span>
+</div>
+
+<div id="viewport">
+<div id="stage">
+
+  <!-- Z0 · cenário animado (indicativo: aqui é 1 quadro; no WM são 64) -->
+  <div id="scene" data-indicativo></div>
+  <div id="crt"></div>
+
+  <!-- barras reais do WM, para ninguém redescobrir as alturas -->
+  <div class="wmbar" id="wm-top">barra do modo de jogo · 55 px (dpi 110)</div>
+  <div class="wmbar" id="wm-deck">deck de telemetria · 66 px</div>
+
+  <div id="art">
+
+    <!-- ─── COLUNA ESQUERDA ─────────────────────────────────────────── -->
+
+    <!-- Z1 · pote de gorjeta -->
+    <section class="zone panel" data-zone="Z1" style="--x:4;--y:4;--w:208;--h:44">
+      <div class="jar">
+        <div class="jar-main"><span class="cur">R$</span><span class="big" id="v-brl">2.480</span></div>
+        <div class="jar-side">
+          <div><span class="coin">🪙</span> <b>1.536</b> <span class="unit">IOTA</span></div>
+          <div><span class="coin">₿</span> <b>0.00183</b> <span class="unit">BTC</span></div>
+        </div>
+      </div>
+      <div class="jar-foot">TRIMESTRE Q3 · guardar <b>R$ 900</b> · libera <b>HALTERES</b></div>
+    </section>
+
+    <!-- Z2 · néon LIMPO (ocultável) -->
+    <section class="zone neon neon--ice" data-zone="Z2" id="z-limpo" style="--x:4;--y:52;--w:208;--h:24">
+      <span class="neon-label">DIAS LIMPO</span><span class="neon-num">37</span>
+    </section>
+
+    <!-- Z3 · néon 30 ANOS -->
+    <section class="zone neon neon--mag" data-zone="Z3" style="--x:4;--y:79;--w:208;--h:24">
+      <span class="neon-label">P/ OS 30</span><span class="neon-num">47</span><span class="neon-unit">SEM</span>
+    </section>
+
+    <!-- Z4 · néon LUA + signo -->
+    <section class="zone neon neon--amb" data-zone="Z4" style="--x:4;--y:106;--w:208;--h:24">
+      <span class="moon" title="crescente côncava"></span>
+      <span class="neon-label">CÂNCER · 3º DEC</span><span class="neon-num">7%</span>
+    </section>
+
+    <!-- Z5 · contrato do dia -->
+    <section class="zone panel" data-zone="Z5" style="--x:4;--y:134;--w:208;--h:143">
+      <header class="ph">CONTRATO DE HOJE <span class="ph-r">SEX 15 AGO</span></header>
+      <ul class="contract">
+        <li class="done"><i>▣</i><span class="ct">MAT · pré-cálculo cap. 3</span><em>alvorada · 40min</em></li>
+        <li><i>▢</i><span class="ct">ORF · loop de jogo mínimo</span><em>crepúsculo · 60min</em></li>
+        <li><i>▢</i><span class="ct">LER · 24 páginas</span><em>almoço · 25min</em></li>
+      </ul>
+      <div class="xprow">
+        <div class="xp-h">NÍVEL 4 · OPERADOR <span>300 / 1000 XP</span></div>
+        <div class="xp-bar"><i style="width:30%"></i></div>
+        <div class="chips">
+          <span class="chip on">MAT</span><span class="chip on">ORF</span><span class="chip on">COR</span>
+          <span class="chip">DIE</span><span class="chip">R$</span><span class="chip on">LER</span><span class="chip on">LIM</span>
+        </div>
+      </div>
+      <div class="mirror">
+        <div class="mtitle">ESPELHO 30 DIAS · LEITURA</div>
+        <div class="mrow"><span>se repetir HOJE</span><b>90 pág</b></div>
+        <div class="mrow"><span>seu ritmo (7d)</span><b>310 pág</b></div>
+        <div class="mrow bad"><span>Δ juízo do dia</span><b>−220</b></div>
+      </div>
+    </section>
+
+    <!-- ─── PALCO ───────────────────────────────────────────────────── -->
+
+    <!-- Z9 · placa do nome (sobressai da caixa) -->
+    <div class="zone plate" data-zone="Z9" style="--x:220;--y:181;--w:60;--h:11">VIS</div>
+
+    <!-- Z6 · retrato -->
+    <section class="zone portrait" data-zone="Z6" id="z-portrait" style="--x:216;--y:4;--w:144;--h:185">
+      <img id="vis-face" src="../../src/assets/vis/neutra.png" alt="VIS">
+      <div class="p-scan"></div>
+      <div class="p-tag" id="vis-mood">NEUTRA</div>
+    </section>
+
+    <!-- Z7 · palco direito: o que está em preparo -->
+    <section class="zone" data-zone="Z7" style="--x:364;--y:4;--w:256;--h:185">
+      <div class="slots">
+        <div class="slot slot--on">
+          <div class="slot-h">SLOT 1 · EM PREPARO</div>
+          <div class="slot-b">ORF · loop de jogo</div>
+          <div class="slot-t">24:31</div>
+          <div class="slot-bar"><i style="width:38%"></i></div>
+        </div>
+        <div class="slot">
+          <div class="slot-h">SLOT 2 · VAZIO</div>
+          <div class="slot-b">—</div>
+          <div class="slot-t">--:--</div>
+          <div class="slot-bar"><i style="width:0"></i></div>
+        </div>
+      </div>
+      <div class="orf">
+        <div class="orf-h">ORF · VERTICAL SLICE</div>
+        <div class="orf-bar"><i style="width:9%"></i></div>
+        <div class="orf-f">2 de 22 itens do MVP · primeiro commit de código pendente</div>
+      </div>
+      <div class="juke">
+        <span class="juke-h">JUKEBOX</span>
+        <span class="juke-t">Machine Girl — MASS DESTRUCTION</span>
+        <span class="eq" id="eq"></span>
+      </div>
+    </section>
+
+    <!-- Z8 · caixa de diálogo -->
+    <section class="zone dialog" data-zone="Z8" style="--x:216;--y:193;--w:404;--h:84">
+      <p id="line"></p>
+      <span id="prompt">▸</span>
+    </section>
+
+    <!-- ─── MIXER ───────────────────────────────────────────────────── -->
+
+    <section class="zone panel mixer" data-zone="Z10" style="--x:624;--y:4;--w:232;--h:273">
+      <header class="ph">O BALCÃO <span class="ph-r">1–7 dosa</span></header>
+      <div class="tubes" id="tubes">
+        <!-- preenchido por valhalla.js -->
+      </div>
+      <div class="shaker">
+        <div class="sh-l">SHAKER</div>
+        <div class="sh-v" id="sh-timer">25:00</div>
+        <div class="sh-k"><kbd>S</kbd> SERVIR &nbsp; <kbd>␣</kbd> sessão</div>
+      </div>
+    </section>
+
+    <!-- ─── DIÁRIO DE BORDO ─────────────────────────────────────────── -->
+
+    <section class="zone panel strip" data-zone="Z13" style="--x:4;--y:281;--w:852;--h:44">
+      <div class="st-l">
+        <div class="st-t">DIÁRIO DE BORDO</div>
+        <div class="st-s">90 DIAS</div>
+      </div>
+      <div class="heat" id="heat"></div>
+      <div class="st-num"><b>12</b><span>SEQUÊNCIA</span></div>
+      <div class="st-num"><b>24</b><span>RECORDE</span></div>
+      <div class="st-num"><b>4/7</b><span>FRENTES HOJE</span></div>
+      <div class="proj">
+        <div class="up">PROJ 30d · MAT<b>+21 h</b></div>
+        <div class="dn">PROJ 30d · LER<b>−220 pág</b></div>
+        <div class="up">PROJ 30d · ORF<b>+90 cmt</b></div>
+        <div class="dn">ATROFIA · DIETA<b>9 dias</b></div>
+      </div>
+      <div class="st-keys">
+        <kbd>1..7</kbd> dosa <kbd>↑↓</kbd> ajusta <kbd>S</kbd> servir <kbd>T</kbd> falar
+        <kbd>P</kbd> projeções <kbd>H</kbd> ocultar <kbd>N</kbd> Notion
+      </div>
+    </section>
+
+  </div><!-- /art -->
+</div><!-- /stage -->
+</div><!-- /viewport -->
+
+<script src="valhalla.js"></script>
+</body>
+</html>

@@ -24,6 +24,7 @@
 --
 --    local pill = require("src.molecules.pill")
 --    local cpu = pill{ icon = "cpu", text = "--" }; cpu:set_text("42%")
+--    local kb  = pill{ lead = flag{ country = "br" }, text = "br" }   -- peça de cabeça alheia
 --    local pw  = pill{ icon = "power", segment = true, on_click = fn, label = "" }
 -- ══════════════════════════════════════════════════════════════════════════════════════
 
@@ -60,7 +61,18 @@ local function pill(args)
   local content = wibox.layout.fixed.horizontal()
   content.spacing = spacing
 
-  if args.icon then
+  -- DA PEÇA DE CABEÇA (`lead`), emenda de Braga Us. O logar da esquerda admittia sómente
+  -- um íco vectorial nomeado — e, por conseguinte, sómente aquillo que o catálogo de SVG
+  -- soubesse desenhar. Ora ha figuras que se pintam em Cairo e não se nomeiam em SVG (v.g.
+  -- o pendão nacional do átomo `flag`, que o arranjo do teclado passou a ostentar). Abre-se
+  -- por isso `args.lead`: um widget qualquer, que toma esse mesmo logar e a mesma centragem.
+  -- Precede o `icon`, pois quem entrega peça feita não quer que se lhe nomeie outra.
+  -- ADVERTÊNCIA: sendo `lead` peça alheia, o methodo `:set_icon` a substituiria por um íco
+  -- do catálogo — quem usa `lead` governa a sua figura por conta própria (v.g. :set_country).
+  if args.lead then
+    icon_place = wibox.widget { args.lead, valign = "center", halign = "center", widget = wibox.container.place }
+    content:add(icon_place)
+  elseif args.icon then
     local img = icon { name = args.icon, color = args.icon_color, size = args.icon_size or dpi(mt.icon_md) }
     icon_place = wibox.widget { img, valign = "center", halign = "center", widget = wibox.container.place }
     content:add(icon_place)

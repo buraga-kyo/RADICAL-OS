@@ -1,0 +1,272 @@
+/* ══════════════════════════════════════════════════════════════════════
+   VALHALLA — maquete do balcão da GLOBAL AGENDA
+   Toda geometria em PIXEL DE ARTE. --px é a única constante que importa:
+   4 pixels de dispositivo por pixel de arte, igual ao PX do Lua.
+   Nada de border-radius, nada de filter:blur, nada de transition —
+   o Cairo não faz nenhum dos três, e a maquete mentiria.
+   ══════════════════════════════════════════════════════════════════════ */
+
+:root{
+  --px: 4px;
+
+  /* palette.lua, verbatim */
+  --void:#000000; --abyss:#070310; --base:#0c0617; --inset:#0a0514;
+  --panel:#130a24; --panel-hi:#1b1030; --raised:#241640;
+  --v300:#b491f9; --v500:#8b5cf6; --v700:#6d28d9; --v800:#5b21b6;
+  --v900:#4c1d95; --v950:#2e1065; --v975:#2b0c45;
+  --ice:#d6c2ff; --soft:#b794ff; --core:#a855f7; --hot:#ff2fa0;
+  --data1:#a855f7; --data2:#ffd319; --data3:#ff7a1a; --data4:#ff2fa0;
+  --data5:#2ef2da; --data6:#ff3d3d; --amber:#ff9e2c; --ok:#2ee6a8;
+  --line:#3a1f63;
+
+  --f-ui:  "Silkscreen", monospace;      /* dados e rótulos, denso */
+  --f-arc: "Press Start 2P", monospace;  /* néon e placa, chapado  */
+  --f-say: "Pixelify Sans", monospace;   /* prosa da VIS, legível  */
+}
+
+*{ box-sizing:border-box; margin:0; padding:0 }
+html,body{ background:#05030c; color:var(--ice); font-family:var(--f-ui);
+           image-rendering:pixelated; -webkit-font-smoothing:none }
+
+/* ── painel de desenvolvimento ─────────────────────────────────────── */
+#dev{ position:fixed; z-index:99; top:0; left:0; right:0; display:flex; gap:14px;
+      align-items:center; flex-wrap:wrap; padding:6px 12px; font-size:11px;
+      background:#0b0518; border-bottom:2px solid var(--line); color:var(--soft) }
+#dev b{ color:var(--data2); letter-spacing:.08em }
+#dev label{ display:flex; gap:5px; align-items:center; cursor:pointer }
+#dev button{ font-family:var(--f-ui); font-size:11px; color:var(--ice); cursor:pointer;
+             background:var(--v900); border:2px solid var(--v700); padding:3px 8px }
+#dev button:hover{ background:var(--v700); border-color:var(--core) }
+#dev-note{ margin-left:auto; color:var(--hot) }
+
+#viewport{ padding:44px 0 20px; overflow:auto }
+#stage{ position:relative; width:3440px; height:1440px; background:var(--base);
+        transform-origin:top left; margin:0 auto }
+body.fit #stage{ transform:scale(var(--zoom)) }
+
+/* ── Z0 cenário + CRT ──────────────────────────────────────────────── */
+#scene{ position:absolute; inset:0;
+        background:url("scene.png") no-repeat center/cover, var(--abyss);
+        image-rendering:pixelated }
+#crt{ position:absolute; inset:0; pointer-events:none;
+      background:
+        radial-gradient(120% 90% at 50% 45%, rgba(0,0,0,0) 40%, rgba(0,0,0,.72) 100%),
+        repeating-linear-gradient(180deg,
+          rgba(0,0,0,.34) 0 var(--px), rgba(0,0,0,0) var(--px) calc(var(--px)*2)),
+        linear-gradient(180deg, rgba(12,6,23,.55), rgba(7,3,16,.78)) }
+body.noscan #crt{ background:linear-gradient(180deg, rgba(12,6,23,.5), rgba(7,3,16,.7)) }
+
+/* barras reais do WM */
+.wmbar{ position:absolute; left:0; right:0; z-index:6; background:#0a0616;
+        border-block:2px solid var(--line); color:#54407a; font-size:13px;
+        display:flex; align-items:center; justify-content:center; letter-spacing:.16em }
+#wm-top{ top:0; height:55px }
+#wm-deck{ bottom:0; height:66px }
+
+/* ── a grade de arte ───────────────────────────────────────────────── */
+#art{ position:absolute; left:0; top:56px; width:3440px; height:1316px; z-index:5 }
+body.grid #art{
+  background-image:
+    repeating-linear-gradient(90deg, rgba(168,85,247,.30) 0 1px, transparent 1px calc(var(--px)*10)),
+    repeating-linear-gradient(180deg, rgba(168,85,247,.30) 0 1px, transparent 1px calc(var(--px)*10)) }
+
+.zone{ position:absolute;
+  left:  calc(var(--x) * var(--px));
+  top:   calc(var(--y) * var(--px));
+  width: calc(var(--w) * var(--px));
+  height:calc(var(--h) * var(--px)) }
+body.zones .zone::after{ content:attr(data-zone) " " attr(style); position:absolute; left:0; top:-15px;
+  font-size:10px; color:var(--data5); white-space:nowrap; opacity:.85 }
+body.zones .zone{ outline:1px solid rgba(46,242,218,.45) }
+[data-indicativo]{ outline:2px dashed var(--hot); outline-offset:-2px }
+
+/* ── anatomia da moldura pixel (equivalente a shapes.pixel_frame) ──── */
+.panel, .portrait, .dialog, .neon, .plate{
+  background:rgba(26,12,48,.74);
+  box-shadow:
+    0 0 0 var(--px) var(--abyss),            /* anel de tinta      */
+    0 0 0 calc(var(--px)*2) var(--v700),     /* anel de acento     */
+    inset var(--px) var(--px) 0 rgba(0,0,0,.55),  /* sombra interna */
+    0 0 0 calc(var(--px)*3) rgba(168,85,247,.18),
+    0 0 0 calc(var(--px)*4) rgba(168,85,247,.09),
+    0 0 0 calc(var(--px)*5) rgba(168,85,247,.04);
+  position:absolute }
+.panel::before, .portrait::before, .dialog::before{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg,
+    rgba(255,255,255,.045) 0 var(--px), transparent var(--px) calc(var(--px)*2)) }
+body.noscan .panel::before, body.noscan .portrait::before, body.noscan .dialog::before{ background:none }
+
+/* cabeçalho de painel */
+.ph{ display:flex; justify-content:space-between; align-items:center;
+     height:calc(var(--px)*7); padding:0 calc(var(--px)*2);
+     background:linear-gradient(90deg, var(--data4), var(--data3));
+     color:var(--v975); font-size:13px; letter-spacing:.10em }
+.ph-r{ font-size:11px; opacity:.75 }
+
+/* ── Z1 pote de gorjeta ────────────────────────────────────────────── */
+.jar{ display:flex; align-items:center; gap:calc(var(--px)*4); padding:calc(var(--px)*3) calc(var(--px)*3) 0 }
+.jar-main{ display:flex; align-items:baseline; gap:6px }
+.cur{ font-size:15px; color:var(--data2) }
+.big{ font-family:var(--f-arc); font-size:30px; color:var(--data2);
+      text-shadow:0 0 calc(var(--px)*2) rgba(255,211,25,.35) }
+.jar-side{ font-size:12px; line-height:1.7; color:var(--soft) }
+.jar-side b{ color:var(--ice) }
+.unit{ color:#6f5a96 }
+.jar-foot{ position:absolute; left:calc(var(--px)*3); right:calc(var(--px)*3); bottom:calc(var(--px)*2);
+           font-size:11px; color:var(--soft) }
+.jar-foot b{ color:var(--data3) }
+
+/* ── néons ─────────────────────────────────────────────────────────── */
+.neon{ display:flex; align-items:center; gap:calc(var(--px)*2); padding:0 calc(var(--px)*3);
+       background:rgba(10,5,20,.82) }
+.neon-label{ font-family:var(--f-arc); font-size:12px; letter-spacing:.04em }
+.neon-num{ font-family:var(--f-arc); font-size:22px; margin-left:auto }
+.neon-unit{ font-size:11px; color:var(--soft) }
+.neon--ice{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) #7ad9ff33,
+            inset 0 0 calc(var(--px)*6) rgba(46,242,218,.14),
+            0 0 0 calc(var(--px)*3) rgba(46,242,218,.16),0 0 0 calc(var(--px)*4) rgba(46,242,218,.07) }
+.neon--ice .neon-label,.neon--ice .neon-num{ color:var(--data5); text-shadow:0 0 calc(var(--px)*2) rgba(46,242,218,.5) }
+.neon--mag{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) #ff2fa044,
+            inset 0 0 calc(var(--px)*6) rgba(255,47,160,.14),
+            0 0 0 calc(var(--px)*3) rgba(255,47,160,.18),0 0 0 calc(var(--px)*4) rgba(255,47,160,.08) }
+.neon--mag .neon-label,.neon--mag .neon-num{ color:var(--hot); text-shadow:0 0 calc(var(--px)*2) rgba(255,47,160,.5) }
+.neon--amb{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) #ff9e2c44,
+            inset 0 0 calc(var(--px)*6) rgba(255,158,44,.12),
+            0 0 0 calc(var(--px)*3) rgba(255,158,44,.16),0 0 0 calc(var(--px)*4) rgba(255,158,44,.07) }
+.neon--amb .neon-label,.neon--amb .neon-num{ color:var(--amber); text-shadow:0 0 calc(var(--px)*2) rgba(255,158,44,.45) }
+.moon{ width:calc(var(--px)*4); height:calc(var(--px)*4); background:var(--amber);
+       clip-path:polygon(50% 0,100% 0,100% 100%,50% 100%,72% 78%,72% 22%) }
+body.hide-limpo #z-limpo{ display:none }
+
+/* ── Z5 contrato ───────────────────────────────────────────────────── */
+.contract{ list-style:none; padding:calc(var(--px)*2) calc(var(--px)*3) 0 }
+.contract li{ display:grid; grid-template-columns:calc(var(--px)*5) 1fr; gap:2px 4px;
+              padding:calc(var(--px)) 0; font-size:14px; color:var(--ice) }
+.contract i{ font-style:normal; color:var(--data3); grid-row:span 2; font-size:16px }
+.contract em{ font-style:normal; font-size:11px; color:#6f5a96 }
+.contract .done .ct{ color:var(--ok) }
+.contract .done i{ color:var(--ok) }
+.mirror{ position:absolute; left:calc(var(--px)*3); right:calc(var(--px)*3); bottom:calc(var(--px)*3);
+         border-top:2px solid var(--line); padding-top:calc(var(--px)*2) }
+.mtitle{ font-size:11px; color:#6f5a96; letter-spacing:.12em; margin-bottom:3px }
+.mrow{ display:flex; justify-content:space-between; font-size:13px; padding:1px 0 }
+.mrow b{ color:var(--ice) } .mrow.bad b{ color:var(--data6) }
+
+/* ── Z9 placa + Z6 retrato ─────────────────────────────────────────── */
+.plate{ display:flex; align-items:center; justify-content:center; z-index:3;
+        font-family:var(--f-arc); font-size:13px; color:var(--v975);
+        background:linear-gradient(90deg,var(--data4),var(--data3));
+        box-shadow:0 0 0 var(--px) var(--abyss), 0 0 0 calc(var(--px)*2) var(--data2) }
+.portrait{ overflow:hidden; display:flex; align-items:flex-end; justify-content:center;
+    background:
+      radial-gradient(70% 55% at 50% 42%, rgba(255,47,160,.30), rgba(46,242,218,.10) 55%, rgba(0,0,0,0) 78%),
+      linear-gradient(180deg,#1d0f30,#120a1e) }
+.portrait img{ width:calc(108 * var(--px)); height:calc(174 * var(--px));   /* 3x inteiro */
+               display:block; image-rendering:pixelated }
+.p-scan{ position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(180deg, rgba(0,0,0,.30) 0 var(--px), transparent var(--px) calc(var(--px)*2)) }
+body.noscan .p-scan{ background:none }
+.p-tag{ position:absolute; left:0; right:0; bottom:0; text-align:center; font-size:11px;
+        letter-spacing:.14em; color:var(--v975); background:var(--data5) }
+/* o anel de néon da moldura é quem carrega o ESTADO */
+.portrait[data-mood="sorriso"]{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) var(--data5),
+  0 0 0 calc(var(--px)*3) rgba(46,242,218,.20),0 0 0 calc(var(--px)*4) rgba(46,242,218,.09) }
+.portrait[data-mood="neutra"]{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) var(--v700),
+  0 0 0 calc(var(--px)*3) rgba(168,85,247,.18),0 0 0 calc(var(--px)*4) rgba(168,85,247,.08) }
+.portrait[data-mood="sem_graca"]{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) var(--hot),
+  0 0 0 calc(var(--px)*3) rgba(255,47,160,.20),0 0 0 calc(var(--px)*4) rgba(255,47,160,.09) }
+.portrait[data-mood="dormindo"]{ box-shadow:0 0 0 var(--px) var(--abyss),0 0 0 calc(var(--px)*2) var(--v800),
+  0 0 0 calc(var(--px)*3) rgba(91,33,182,.18) }
+
+/* ── Z7 slots + ORF ────────────────────────────────────────────────── */
+.slots{ display:grid; grid-template-columns:1fr 1fr; gap:calc(var(--px)*3) }
+.slot{ background:rgba(10,5,20,.86); padding:calc(var(--px)*2);
+       box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--v900) }
+.slot--on{ box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--data2),
+           0 0 0 8px rgba(255,211,25,.12) }
+.slot-h{ font-size:10px; letter-spacing:.12em; color:#6f5a96 }
+.slot-b{ font-size:14px; color:var(--ice); margin:3px 0 }
+.slot-t{ font-family:var(--f-arc); font-size:20px; color:var(--data2) }
+.slot--on .slot-t{ color:var(--data2) } .slot:not(.slot--on) .slot-t{ color:#3a2a5c }
+.slot-bar{ height:calc(var(--px)*2); background:var(--v975); margin-top:calc(var(--px)*2) }
+.slot-bar i{ display:block; height:100%; background:linear-gradient(90deg,var(--data4),var(--data3)) }
+.orf{ margin-top:calc(var(--px)*4); background:rgba(10,5,20,.86); padding:calc(var(--px)*2);
+      box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--v900) }
+.orf-h{ font-family:var(--f-arc); font-size:11px; color:var(--data5) }
+.orf-bar{ height:calc(var(--px)*3); background:var(--v975); margin:calc(var(--px)*2) 0 }
+.orf-bar i{ display:block; height:100%; background:var(--data5) }
+.orf-f{ font-size:11px; color:var(--soft) }
+
+/* ── Z8 diálogo ────────────────────────────────────────────────────── */
+.dialog{ padding:calc(var(--px)*5) calc(var(--px)*7); background:rgba(14,6,30,.90);
+         display:flex; align-items:center }
+#line{ font-family:var(--f-say); font-size:34px; line-height:1.42; color:var(--ice) }
+#line .nome{ color:var(--data5) }
+#prompt{ position:absolute; right:calc(var(--px)*4); bottom:calc(var(--px)*2);
+         font-size:18px; color:var(--data2) }
+
+/* ── mixer ─────────────────────────────────────────────────────────── */
+.mixer .tubes{ position:absolute; left:calc(var(--px)*3); right:calc(var(--px)*3);
+               top:calc(var(--px)*11); bottom:calc(var(--px)*37);
+               display:flex; gap:calc(var(--px)*3) }
+.tube{ flex:1; display:flex; flex-direction:column; align-items:center; gap:calc(var(--px)) }
+.tube .code{ font-size:11px; color:var(--soft); letter-spacing:.06em }
+.tube .val{ font-family:var(--f-arc); font-size:12px; color:var(--ice) }
+.glass{ position:relative; width:100%; flex:1;
+        background:repeating-linear-gradient(180deg, rgba(168,85,247,.10) 0 2px, #0a0514 2px calc(var(--px)*3));
+        box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--v900) }
+.glass i{ position:absolute; left:0; right:0; bottom:0; display:block }
+.glass .foam{ position:absolute; left:0; right:0; height:calc(var(--px)*2); background:var(--data2) }
+.tube .step{ font-size:12px; color:#54407a }
+.tube.sel .glass{ box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--data2),
+                  0 0 0 8px rgba(255,211,25,.14) }
+.tube.sel .code{ color:var(--data2) }
+.tube .mark{ height:calc(var(--px)*3); font-size:12px; color:var(--data2) }
+body.hide-limpo .tube[data-f="limpo"]{ display:none }
+.shaker{ position:absolute; left:calc(var(--px)*3); right:calc(var(--px)*3); bottom:calc(var(--px)*3);
+         height:calc(var(--px)*29); display:flex; align-items:center; gap:calc(var(--px)*3);
+         background:rgba(10,5,20,.9); padding:0 calc(var(--px)*3);
+         box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--v900) }
+.sh-l{ font-size:11px; letter-spacing:.14em; color:#6f5a96 }
+.sh-v{ font-family:var(--f-arc); font-size:22px; color:var(--data5) }
+.sh-k{ margin-left:auto; font-size:11px; color:var(--soft) }
+
+/* ── diário de bordo ───────────────────────────────────────────────── */
+.strip{ display:flex; align-items:center; gap:calc(var(--px)*6); padding:0 calc(var(--px)*4) }
+.st-t{ font-family:var(--f-arc); font-size:12px; color:var(--ice) }
+.st-s{ font-size:11px; color:#6f5a96; letter-spacing:.14em }
+.heat{ display:grid; grid-template-rows:repeat(7,calc(var(--px)*5));
+       grid-auto-flow:column; grid-auto-columns:calc(var(--px)*5); gap:3px }
+.heat i{ display:block; background:#170d29 }
+.st-num{ text-align:center; line-height:1.1 }
+.st-num b{ font-family:var(--f-arc); font-size:22px; color:var(--data3); display:block }
+.st-num span{ font-size:10px; color:#6f5a96; letter-spacing:.1em }
+.st-keys{ margin-left:auto; font-size:12px; color:var(--soft) }
+kbd{ font-family:var(--f-ui); font-size:11px; color:var(--ice); background:var(--v975);
+     padding:2px 5px; box-shadow:0 0 0 2px var(--v800); margin:0 2px }
+
+/* ── barra de XP + fichas das frentes (vão do contrato) ─────────────── */
+.xprow{ position:absolute; left:calc(var(--px)*3); right:calc(var(--px)*3); top:calc(var(--px)*46) }
+.xp-h{ display:flex; justify-content:space-between; font-size:12px; color:var(--soft); letter-spacing:.08em }
+.xp-h span{ color:var(--data2) }
+.xp-bar{ height:calc(var(--px)*3); background:var(--v975); margin:calc(var(--px)*2) 0;
+         box-shadow:0 0 0 2px var(--abyss) }
+.xp-bar i{ display:block; height:100%; background:linear-gradient(90deg,var(--data4),var(--data3)) }
+.chips{ display:flex; gap:calc(var(--px)) ; flex-wrap:wrap }
+.chip{ font-size:11px; padding:2px 5px; color:#54407a; background:#150c26; box-shadow:0 0 0 2px #241640 }
+.chip.on{ color:var(--v975); background:var(--data5); box-shadow:0 0 0 2px var(--abyss) }
+
+/* ── jukebox (o VA-11 tem um; o playerctl já existe na máquina) ─────── */
+.juke{ margin-top:calc(var(--px)*4); background:rgba(10,5,20,.80); padding:calc(var(--px)*2);
+       box-shadow:0 0 0 2px var(--abyss), 0 0 0 4px var(--v900); display:flex;
+       align-items:center; gap:calc(var(--px)*3) }
+.juke-h{ font-family:var(--f-arc); font-size:10px; color:var(--hot) }
+.juke-t{ font-size:13px; color:var(--ice); flex:1; overflow:hidden; white-space:nowrap }
+.eq{ display:flex; align-items:flex-end; gap:2px; height:calc(var(--px)*5) }
+.eq i{ width:calc(var(--px)); background:var(--data5); display:block }
+/* ── projeções no diário de bordo ───────────────────────────────────── */
+.proj{ display:flex; gap:calc(var(--px)*4); margin-left:calc(var(--px)*4) }
+.proj div{ text-align:left; font-size:11px; color:#6f5a96; line-height:1.5 }
+.proj b{ display:block; font-family:var(--f-arc); font-size:13px; color:var(--ice) }
+.proj .up b{ color:var(--ok) } .proj .dn b{ color:var(--data6) }

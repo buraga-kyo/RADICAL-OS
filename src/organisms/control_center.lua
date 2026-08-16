@@ -11,30 +11,29 @@
 -- pixels de altura (ora 19 — METADE da de outr'ora, por decreto do operador), que por si
 -- reserva a área de trabalho (struts automáticos, sem o antigo hack manual):
 --
---   [ ▤ tags · tagctl ]          〈 app 〉〈 app 〉〈 app 〉            [DATA] ⌨ ⏻
+--   [ ▤ tags · tagctl ]          〈 app 〉〈 app 〉〈 app 〉                    ⌨ ⏻
 --   └───── esquerda ────┘        └──── centro (tasklist, flex) ────┘  └── direita ──┘
 --
--- (O relógio HH:MM foi EXTIRPADO da barra a pedido do operador; a hora vive no dashboard
---  TIME, que a pílula da DATA abre. O ▤ da esquerda é o guia de leiautes, que precede as
---  abas.)
+-- (O relógio HH:MM foi EXTIRPADO da barra a pedido do operador; e após elle sahiu também
+--  a DATA — «retirar o widget de calendário» —, donde a fita da direita se reduz ao
+--  teclado e ao poder. O ▤ da esquerda é o guia de leiautes, que precede as abas.)
 --
 -- Assignatura da funcção (do domínio ao contra-domínio):
 --   return function(s, opts) ... end
 --     opts.left_lead    = layout_box                 -> o guia de leiautes, ANTES das abas
 --     opts.left_widgets = { taglist, tag_controls }  -> a secção esquerda (tagctl encaixa -tuck)
 --     opts.left_chips   = monitor_chips              -> os lozangos de telemetria, APÓS a concha
---     opts.right_extra  = { systray, kblayout }       -> apostos entre o relógio e o poder
+--     opts.right_kb     = kblayout                   -> o arranjo do teclado, antes do poder
 --     opts.right_widget = power                        -> o botão do poder, ao extremo direito
 --     opts.system_cols  = { {painel,...}, {painel,...} } -> dashboard SYSTEM  (listas-de-colunas)
 --     opts.network_cols = { {painel,...}, {painel,...} } -> dashboard NETWORK (listas-de-colunas)
---     opts.time_cols    = { {painel,...}, {painel,...} } -> dashboard TIME    (listas-de-colunas)
 --
 -- POSTULADO DO TOGGLE: tocar num lozango abre/fecha o popup do respectivo grupo; e, por
 -- invariante, apenas um permanece aberto de cada vez (abrir um encerra os demais). CPU/MEM/
--- GPU -> SYSTEM, NET -> NETWORK, a pílula da DATA -> TIME, VOL -> emitte "volume_controller::
--- toggle" (o controlador de volume, que já preexiste). O toggle acende, outrossim, o segmento
--- do grupo aberto (:set_active) — reflexo de estado que o kit exhibe. O toggle exporta-se em
--- `s.dashboard_toggle`, para que a MonitorBar o consulte preguiçosamente em tempo de execução.
+-- GPU -> SYSTEM, NET -> NETWORK, VOL -> emitte "volume_controller::toggle" (o controlador
+-- de volume, que já preexiste). O dashboard TIME foi extincto com a pílula da data, que
+-- era a sua única porta. O toggle exporta-se em `s.dashboard_toggle`, para que os lozangos
+-- de telemetria o consultem preguiçosamente em tempo de execução.
 --
 -- Preceito inviolável de Braga Us: a sondagem é SEMPRE assíncrona (awful.spawn.easy_async_
 -- with_shell) num único gears.timer (2s, call_now). JÁMAIS io.popen/os.execute/sync — pois
@@ -42,14 +41,14 @@
 ------------------------------------------------------------------------------------------
 
 local awful  = require("awful")
-local gears  = require("gears")
 local wibox  = require("wibox")
 local dpi    = require("beautiful.xresources").apply_dpi
 local p      = require("src.theme.palette")
 local mt     = require("src.theme.metrics")                -- fichas métricas cruas (o dpi() applica-se no logar de uso)
-local ft     = require("src.theme.typography")             -- os papéis typográphicos de Pango
 local chevron_seg = require("src.molecules.chevron_seg")   -- casca powerline reutilizável (fita da direita)
-require("src.core.signals") -- assegura o Hover_signal global, sem o qual Braga Us nada demonstra
+-- (Sahiram com a data: `gears`, que só governava a cadeia do relógio; a typographia `ft`,
+--  que só vestia o mostrador; e `src.core.signals`, cujo Hover_signal só o `make_clickable`
+--  da pílula invocava — e que o rc.lua já carrega ao arranque, para toda a Casa.)
 
 -- Funcção-mestra, urdida e demonstrada pelo Doutor Braga Us: edifica a Barra de Comando inteira
 -- para uma dada tela. Domínio: (s) a tela; (opts) táboa das secções (left_widgets, right_extra,
@@ -70,34 +69,15 @@ return function(s, opts)
   local toggle
 
   ----------------------------------------------------------------------------------------
-  -- RELÓGIO da secção direita (kit `.rightc`). Distinguem-se, à maneira do kit, DUAS peças:
-  --   * clock_hm  — o «HH:MM» NU (kit .loztail__hm, ExtraBold 13, text_bright), não clicável;
-  --   * datepill  — a pílula da DATA (kit .datepill), clicável, que abre o dashboard TIME.
+  -- DA EXTINCÇÃO DO CALENDÁRIO NA BARRA (decreto do operador). Primeiro sahiu o «HH:MM»
+  -- («não quero ver as horas no wibox superior»); ora sáe também a DATA, que era quanto
+  -- restava do relógio e a única porta do dashboard TIME. Com ella se vão o seu textbox,
+  -- o seu chevron, a cadeia de despertares alinhada ao minuto que a mantinha verdadeira,
+  -- e o REFLEXO DE ESTADO (`active_group`/`refresh_active`) — que, desde que os lozangos
+  -- cederam logar á fita de programmas, a nenhuma outra peça servia. Nada mais na fita da
+  -- direita accende por dashboard aberto; o `toggle` conserva-se, pois é pelos lozangos de
+  -- telemetria (s.dashboard_toggle) que os painéis se manifestam. — Braga Us.
   ----------------------------------------------------------------------------------------
-  -- DECRETO DO OPERADOR: o HH:MM foi EXTIRPADO da barra — «não quero ver as horas no
-  -- wibox superior». Sobrevive sómente a DATA (que abre o dashboard TIME, onde o
-  -- calendário e os relógios do mundo já dão a hora). — Braga Us.
-  local clock_date = wibox.widget {
-    text   = "---",
-    font   = ft.fill_date,    -- barra cheia: data grande
-    valign = "center",
-    widget = wibox.widget.textbox,
-  }
-
-  -- A DATA já não é uma pílula própria: vira um chevron_seg (mesmo powerline do DS), erguido na
-  -- secção direita. Aqui só sobrevive o `clock_date` (o textbox), que o seg envolve como conteúdo.
-
-  ----------------------------------------------------------------------------------------
-  -- REFLEXO DE ESTADO — o kit acende o segmento do grupo cujo dashboard esteja aberto. O
-  -- `active_group` retém o grupo vigente; `refresh_active` propaga-o às pílulas (:set_active).
-  -- Referencia os lozangos e a datepill, donde carece de estar definido APÓS elles.
-  ----------------------------------------------------------------------------------------
-  local active_group
-  local date_seg            -- fwd-decl: o seg da DATA (chevron) nasce adiante, na secção direita
-  local function refresh_active()
-    local g = active_group
-    if date_seg then date_seg:set_active(g == "time") end   -- só o seg da DATA (TIME) reflecte grupo
-  end
 
   ----------------------------------------------------------------------------------------
   -- COMPOSIÇÃO DAS SECÇÕES da barra (kit `.topbar__left` | `.topbar__center` | `.rightc`).
@@ -185,44 +165,38 @@ return function(s, opts)
   }
 
   -- DIREITA (.rightc): FITA DE CHEVRONS espelhada (aponta à esquerda) — mesmo powerline roxo do DS.
-  -- Ordem esq→dir [relógio, data, systray, kb, poder]; a sobreposição -tip encaixa a ponta esquerda
+  -- Ordem esq→dir [data, kb, poder]; a sobreposição -tip encaixa a ponta esquerda
   -- de cada seg no socket do vizinho; o poder (extremo direito) é o terminus convexo. Cliques ficam
   -- nos segs (data→TIME e acende via refresh_active; kb→toggle; poder→powermenu).
   local rtip = dpi(mt.powerline_tip)
-  date_seg = chevron_seg {
-    content = { clock_date, fg = p.launcher_ring_on, widget = wibox.container.background },
-    on_click = function() toggle("time") end,
-  }
   local right_section = wibox.layout.fixed.horizontal()
   right_section.spacing = -rtip
-  right_section:add(date_seg)
-  -- EMENDA DO BOTÃO DO PODER DESALINHADO (Braga Us). A bandeja era o 1º seg da fita e, faltando
-  -- app de bandeja, occultava-se por `visible=false`. Ora: o `fixed` mede o widget
-  -- invisível a ZERO mas CONTINUA a sommar o espaçamento — e o espaçamento desta fita
-  -- é NEGATIVO (−powerline_tip). Donde, sem bandeja, a fita inteira se deslocava T pixels
-  -- (o poder afastava-se da borda direita: o «icone de desligar desalinhado quando não
-  -- tem apps em segundo plano»). Cura: em logar de occultar, RETIRA-SE o seg da fila
-  -- (e reinsere-se ao registar-se a primeira entrada) — nenhum espaçamento órphão. Q.E.D.
-  if opts.right_extra and opts.right_extra[1] then
-    local tray_seg = chevron_seg { content = opts.right_extra[1], hover = false }
-    local tray_in  = false
-    local function upd_tray()
-      local want = (awesome.systray() or 0) > 0
-      if want == tray_in then return end
-      tray_in = want
-      if want then right_section:insert(1, tray_seg) else right_section:remove(1) end
-    end
-    upd_tray()                                             -- estado inicial (0 no boot → fóra da fila)
-    awesome.connect_signal("systray::update", upd_tray)
-  end
-  if opts.right_extra and opts.right_extra[2] then
+  -- DA EXTINCÇÃO DA BANDEJA (decreto do operador: «retirar o widget de apps de segundo
+  -- plano»). A bandeja do systema — o seg que ostentava os ícones depositados pelos
+  -- programmas residentes — sáe da fita por inteiro, e com ella o seu enxerto condicional
+  -- (aquelle que a inseria e retirava da fila conforme o número de entradas, para que o
+  -- espaçamento negativo da fita não deixasse órphão o vão de um widget invisível). Não
+  -- havendo mais peça intermittente na fita da direita, o poder toca a orla por
+  -- construcção, e não por emenda. — Braga Us.
+  if opts.right_kb then
     right_section:add(chevron_seg {                                                   -- kblayout
-      content = opts.right_extra[2], on_click = function() awesome.emit_signal("kblayout::toggle") end,
+      content = opts.right_kb, on_click = function() awesome.emit_signal("kblayout::toggle") end,
     })
   end
+  -- O PODER, que FECHA a fita, deixa de rematar em vértice convexo (`terminus`) e passa a
+  -- rematar em ARESTA PLANA (`flat`). DEMONSTRAÇÃO (decreto do operador: «bunda da lateral
+  -- direita reta, colada no limite do monitor, sem margem»): sendo a fita apontada á
+  -- esquerda, a variante `flat` deixa-lhe a ponta aguda á ESQUERDA — que entra no vizinho,
+  -- como convém — e o flanco DIREITO recto em x = w. Ora a barra é full-width e a sua
+  -- guarnição direita é ZERO; logo esse flanco coincide com a última columna de pixels do
+  -- écran, e o botão encosta na orla por toda a altura, e não sómente no bico. Com o
+  -- vértice convexo de outr'ora, ao contrário, sómente o bico (a meia altura) tocava a
+  -- orla, e as duas diagonaes abriam ali dous triangulos de fundo — a «margem» que o
+  -- operador via. Corollário do kit: sendo plano o flanco, não há diagonal que evitar
+  -- d'esse lado, donde o chevron_seg reduz por si a guarnição direita de T+8 a 8. Q.E.D.
   if opts.right_widget then
-    right_section:add(chevron_seg {                                                   -- poder (terminus)
-      content = opts.right_widget, terminus = true,
+    right_section:add(chevron_seg {                                                   -- poder (remate plano)
+      content = opts.right_widget, flat = true,
       on_click = function() awesome.emit_signal("module::powermenu:show") end,
     })
   end
@@ -336,11 +310,11 @@ return function(s, opts)
     end
   end
 
-  -- Collocações (kit `.popup`). TODAS ancoram ora ao FUNDO, pois é ao fundo que a barra
-  -- assenta e é d'ella que os painéis nascem: SYSTEM/NETWORK sobem do meio, e TIME sobe do
-  -- canto inferior-direito, SOBRE a pílula da data que o abre (outr'ora descia do canto
-  -- superior-direito, quando a barra coroava o écran). A folga mede-se da orla do écran,
-  -- donde se lhe somma a altura da barra. — Braga Us.
+  -- Collocações (kit `.popup`). AMBAS ancoram ao FUNDO, pois é ao fundo que a barra assenta
+  -- e é d'ella que os painéis nascem: SYSTEM e NETWORK sobem do meio. (O TIME, que subia do
+  -- canto inferior-direito SOBRE a pílula da data, extinguiu-se com ella: retirada a porta,
+  -- nenhum toque o abriria, e um popup inalcançável não é senão despesa de memória.) A folga
+  -- mede-se da orla do écran, donde se lhe somma a altura da barra. — Braga Us.
   local BAR_CLEAR = dpi(mt.topbar_h)
   local dash_system  = make_dashboard(opts.system_cols, function(c)
     awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
@@ -348,14 +322,10 @@ return function(s, opts)
   local dash_network = make_dashboard(opts.network_cols, function(c)
     awful.placement.bottom(c, { margins = { bottom = BAR_CLEAR + dpi(10) } })
   end)
-  local dash_time    = make_dashboard(opts.time_cols, function(c)
-    awful.placement.bottom_right(c, { margins = { bottom = BAR_CLEAR + dpi(8), right = dpi(8) } })
-  end)
 
   local dashboards = {
     system  = dash_system,
     network = dash_network,
-    time    = dash_time,
   }
   s._cc_dashboards = dashboards
 
@@ -363,12 +333,11 @@ return function(s, opts)
   local panel_groups = {
     system  = flatten_columns(opts.system_cols),
     network = flatten_columns(opts.network_cols),
-    time    = flatten_columns(opts.time_cols),
   }
   -- Funcção de Braga Us que accende (on=true) ou apaga (on=false) a sondagem de todos os
   -- painéis de um grupo. Domínio: (name) o nome do grupo; (on) o booleano do desígnio.
   -- Contra-domínio: nenhum (acção por efeito collateral). Os painéis desprovidos de
-  -- :start_sampling/:stop_sampling (v.g. calendar, world_clocks, apps) são preteridos.
+  -- :start_sampling/:stop_sampling (v.g. o rol de programmas) são preteridos.
   local function set_group_sampling(name, on)
     local list = panel_groups[name]
     if not list then return end
@@ -384,8 +353,7 @@ return function(s, opts)
   -- Enunciado: se o popup nomeado já está visível, occulta-se; do contrário, occultam-se
   -- TODOS e exhibe-se apenas este (invariante: só um aberto de cada vez). Accende-se a sondagem
   -- do grupo aberto e apaga-se a dos fechados — donde, como corollário, os painéis de dashboard
-  -- NÃO sondam (ss/proc/nvidia-smi/pactl) enquanto occultos. Ao cabo, retém-se o grupo activo e
-  -- reflecte-se o seu realce nos segmentos (:set_active). Q.E.D.
+  -- NÃO sondam (ss/proc/nvidia-smi/pactl) enquanto occultos. Q.E.D.
   function toggle(name)
     local target = dashboards[name]
     if not target then return end
@@ -396,25 +364,14 @@ return function(s, opts)
     end
     target.visible = not was_visible
     set_group_sampling(name, target.visible)
-    active_group = target.visible and name or nil   -- NOVO: retém o grupo vigente
-    refresh_active()                                -- NOVO: acende o segmento do grupo aberto
   end
   s.dashboard_toggle = toggle                        -- NOVO: export p/ a MonitorBar (consulta preguiçosa)
 
   ----------------------------------------------------------------------------------------
-  -- CLIQUES — a fita central (tasklist) traz o seu próprio clique/hover por cliente; aqui só se
-  -- ata o clique da datepill, que abre/fecha o dashboard TIME.
+  -- CLIQUES — nenhum se ata n'este logar. A fita central (tasklist) traz o seu próprio
+  -- toque e realce por cliente; as peças da fita da direita trazem os seus no chevron que
+  -- as veste. (Sahiu com a data o auxiliar `make_clickable`, seu único freguez.)
   ----------------------------------------------------------------------------------------
-  -- Funcção de Braga Us que torna tangível um widget: dado (w) o widget e (on_click) a acção,
-  -- imprime-lhe o realce de hover (cursor de mão) e liga o botão esquerdo do rato ao dito clique.
-  local function make_clickable(w, on_click)
-    Hover_signal(w, nil, p.glow_ice)
-    w:buttons(gears.table.join(
-      awful.button({}, 1, on_click)
-    ))
-  end
-
-  -- (a data agora é um chevron_seg com on_click próprio — ver right_section)
 
   ----------------------------------------------------------------------------------------
   -- A BARRA — UMA awful.wibar full-width, rasa, assente flush ao RODAPÉ (decreto do
@@ -439,32 +396,10 @@ return function(s, opts)
   --  — foram removidas junto com a fita de estatística. A telemetria (e o toque que abre os
   --  dashboards / o controlador de volume) vive agora na MonitorBar do rodapé.]
 
-  --------------------------------------------------------------------------------
-  -- DATA — funcção de Braga Us que verte a data por os.date na própria peça (synchrona,
-  -- de custo ínfimo; não invoca shell algum). O «HH:MM» já não se pinta: sahiu da barra
-  -- por decreto do operador. Conserva-se o passo de MINUTO (a data muda á meia-noite e o
-  -- despertar por minuto é já o mínimo desta cadeia).
-  --------------------------------------------------------------------------------
-  local function update_clock()
-    clock_date:set_text(os.date("%b %d"))
-  end
-
-  -- LEMMA DO RELÓGIO ALINHADO AO MINUTO (Braga Us): o mostrador é de resolução
-  -- minuto (HH:MM), mas o relógio pulsava a cada 2 s — ~30 despertares por minuto,
-  -- dos quaes um só muda o texto. Ora re-agenda-se a si próprio para o PRÓXIMO
-  -- minuto exacto (60 − os.time()%60, com folga de 50 ms): um despertar por minuto.
-  -- A guarda de geração (s._cc_clock_gen) faz a cadeia cessar se uma re-montagem a
-  -- superar — pois uma cadeia auto-reagendada não se detém por :stop().
-  update_clock()
-  s._cc_clock_gen = (s._cc_clock_gen or 0) + 1
-  local gen = s._cc_clock_gen
-  local function tick_clock()
-    if s._cc_clock_gen ~= gen then return false end -- montagem superada: extingue-se
-    update_clock()
-    gears.timer.start_new(60 - (os.time() % 60) + 0.05, tick_clock)
-    return false
-  end
-  gears.timer.start_new(60 - (os.time() % 60) + 0.05, tick_clock)
+  -- [Extincto o mostrador da data, extingue-se com elle a CADEIA DE DESPERTARES que o
+  --  mantinha verdadeiro — um por minuto exacto (60 − os.time()%60), governada pela guarda
+  --  de geração s._cc_clock_gen. A barra, ora, não pulsa: relógio periódico algum lhe
+  --  resta. — Braga Us.]
 
   return bar
 end

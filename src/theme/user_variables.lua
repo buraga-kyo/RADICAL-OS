@@ -80,15 +80,35 @@ user_vars = {
   -- ─────────────────────────────────────────────────────────────────────────
   global_agenda = {
     tag = "GLOBAL AGENDA",   -- o nome da tag que ergue o véu (e da tag 1 ao arranque)
-    gif_stride = 1,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
+    gif_stride = 2,          -- guarda-se 1 quadro em cada N do GIF de fundo (36 quadros
                              -- nativos 1024x576 ≈ 85 MiB residentes; a residência é SÓ da
                              -- estadia na tag — o game_mode evicta os quadros cache_ttl
                              -- segundos após a sahida. Stride 2 = ~42 MiB e metade dos qps.
     gif_interval = 0.06,     -- intervalo por quadro ANTES do stride. MEDIDO por identify:
                              -- delay 6cs por quadro = 16,7 qps nativos (o antigo "10 qps"
                              -- era lenda — o cyclo verdadeiro dura 36 x 0,06 = 2,16 s).
+    gif_load_interval = 0.04,-- respiro entre decodificações no laço principal
     alarm_sound  = "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga",
     reward_sound = "/usr/share/sounds/freedesktop/stereo/complete.oga",
+  },
+
+  -- ─────────────────────────────────────────────────────────────────────────
+  -- DA VIS — a assistente que mora no balcão da GLOBAL AGENDA. Não é figura
+  -- pintada por esta Casa: é PROGRAMMA VIVO (o AIRI, bifurcado e rebaptizado,
+  -- em ~/Documentos/airi), com cérebro no ollama. Vide src/organisms/vis_window.lua.
+  -- ─────────────────────────────────────────────────────────────────────────
+  vis = {
+    -- WM_CLASS (ou instance) por que o gerenciador a reconhece. O nome vem do
+    -- `app.setName('VIS')` do processo principal do Electron, fixado antes do
+    -- evento `ready`. Em modo de desenvolvimento o Electron pode annunciar-se
+    -- por outro nome; por isso o rol admitte mais de um padrão.
+    classes = { "VIS" },
+    -- Linha que a ergue. Em desenvolvimento, o servidor do electron-vite; ao
+    -- empacotar-se a aplicação, trocar pelo binário.
+    cmd     = "cd " .. home .. "/Documentos/airi && pnpm dev:tamagotchi",
+    -- Padrão do `pgrep -f` que prova se o processo já corre (guarda contra
+    -- erguer duas VIS).
+    marca   = "stage-tamagotchi",
   },
 
   -- ─────────────────────────────────────────────────────────────────────────
@@ -98,13 +118,20 @@ user_vars = {
   -- vive enquanto a tag da agenda está eleita; fóra d'ella, zero timers.
   -- ─────────────────────────────────────────────────────────────────────────
   game_mode = {
-    -- fps: omittido = a TAXA NATIVA do monitor (performance.refresh_rate, 165)
-    -- — «tudo FLUIDO SEM DELAY». Declare um número aqui só para conter o laço.
     topbar_h = 48,        -- barra suncore do topo, só na GLOBAL AGENDA
-    deck_h = 53,          -- deck de telemetria do rodapé: ~10% mais alto que a barra do topo
-                          -- (decreto do operador). UMA linha por módulo, gráfico ao fundo.
-                          -- Cobre a barra rasa; struts INTACTOS.
-    deck_snap = 30,       -- pressa do tween do baralho (decaimento/s; ~100ms de assento)
+    deck_h = 58,          -- deck de telemetria do rodapé: 53 + 10% (decreto do operador:
+                          -- «aumente 10% a altura dos monitores de hardware»), donde fica
+                          -- ~20% acima da barra do topo. UMA linha por módulo, gráfico ao
+                          -- fundo. Cobre a barra rasa; struts INTACTOS.
+    deck_duration = 0.12, -- duração máxima do trajecto entre cartas, em segundos
+    deck_fps = 60,        -- cadência máxima do baralho; evita leiaute a 165 Hz
+    graph_fps = 30,       -- cadência visual da telemetria; dados chegam a 1 Hz
+    quality_window = 30,  -- amostras do percentil que governa a degradação
+    quality_high = 1.50,  -- p95 acima d'esta razão desce após duas janelas
+    quality_low = 1.15,   -- p95 abaixo d'esta razão sobe após dez janelas
+    deck_fps_modes = { 60, 45, 30 },
+    graph_fps_modes = { 30, 20, 12 },
+    gif_rate_modes = { 1, 1.5, 0 }, -- zero torna o fundo estático
     cache_ttl = 300,      -- segundos após sair da agenda até descartar os quadros do GIF de fundo
     sample_interval = 1,  -- segundos entre amostras das sondas do deck
     heavy_mult = 2,       -- sondas caras (nvidia-smi/hwmon/pactl, ping+ss) a cada N amostras

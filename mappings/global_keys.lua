@@ -161,12 +161,54 @@ local keys = gears.table.join(
     end,
     { description = "Focus the previous screen", group = "Screen" }
   ),
-  -- modkey+#30 (Braga Us): salta prestes ao cliente que reclama urgência.
+  -- modkey+Shift+#30 (Braga Us): salta prestes ao cliente que reclama urgência.
+  -- MUDOU DE CASA. Occupava modkey+#30 (a tecla «u»), que o operador reclamou para
+  -- impôr o arranjo americano ao teclado. Duas proposições não podem reger a mesma
+  -- combinação — a segunda registada apenas ensombraria a primeira, e o salto ao
+  -- cliente urgente morreria em silêncio. Recúa, pois, um degrau, para a mesma
+  -- lettra sob «Shift», que jazia livre: a função conserva-se inteira e o seu
+  -- endereço permanece mnemónico. — Braga Us.
   awful.key(
-    { modkey },
+    { modkey, "Shift" },
     "#30",
     awful.client.urgent.jumpto,
     { description = "Jump to urgent client", group = "Client" }
+  ),
+  -- ══ LEMMA DO GRABO ACTIVO, ou POR QUE «Super+q» NÃO OCCIDIA JANELLA ALGUMA ══
+  -- O operador pediu que a janella em fóco se fechasse com modkey+«q». A proposição
+  -- JÁ EXISTIA — em mappings/client_keys.lua, tecla #24, chamando c:kill() — e todavia
+  -- nada sucedia ao premi-la. Eis a demonstração do defeito, colhida em écran nested:
+  --
+  --   § As teclas de CLIENTE prendem-se (XGrabKey) na janella do cliente; as GLOBAES,
+  --     na raiz. Estando um cliente em fóco, a prenda mais funda vence, e o evento
+  --     reporta-se na janella d'elle — donde o awesome consulta as teclas do cliente.
+  --   § Ora este manuscripto prende TAMBÉM a tecla Super NUA (vide o TOQUE LIMPO,
+  --     supra, que abre o lançador orbital). Premido o Super, essa prenda passiva
+  --     converte-se em GRABO ACTIVO do teclado, cuja janella é a RAIZ. Emquanto o
+  --     Super se conserva premido, TODO evento de tecla se reporta na raiz.
+  --   § Segue-se que o «q» seguinte chega ao awesome como se viesse da raiz: consultam-
+  --     se as teclas GLOBAES, onde nada havia, e a prenda do cliente jámais se activa.
+  --   § Q.E.D. por experiência (Xephyr :5, injecção por XTEST): com a prenda do Super
+  --     nu em vigor, Super+q e Super+m (magnificar) nada obram; retirada ella de
+  --     root.keys(), ambas obram de pronto. As teclas globaes (v.g. Super+b) sempre
+  --     obraram, justamente por serem consultadas na raiz.
+  --
+  -- CURA: ergue-se aqui a occisão como tecla GLOBAL sobre client.focus. Assim ella é
+  -- achada na raiz — que é onde o grabo activo do Super a faz procurar — e continuaria a
+  -- valer ainda que o toque limpo do Super se extinguisse um dia (sem prenda no cliente,
+  -- a da raiz vence). A guarda de nil é indispensável: sem cliente em fóco (v.g. na
+  -- GLOBAL AGENDA, que é claustro sem janellas) a tecla há-de ser inócua, e não erro.
+  -- ADVERTÊNCIA ao futuro leitor: pelo mesmo lemma jazem inertes as demais teclas de
+  -- client_keys.lua (#41 pleno écran, #42 fluctuar, #58 magnificar, #57 occultar).
+  -- Curam-se do mesmo modo; não se tocam aqui por não terem sido pedidas.
+  awful.key(
+    { modkey },
+    "#24",
+    function()
+      local c = client.focus
+      if c then c:kill() end
+    end,
+    { description = "Close focused client", group = "Client" }
   ),
   -- modkey+#36 (Braga Us): invoca o terminal dictado por user_vars.terminal.
   awful.key(
@@ -429,6 +471,31 @@ local keys = gears.table.join(
       awesome.emit_signal("kblayout::toggle")
     end,
     { description = "Toggle keyboard layout", group = "System" }
+  ),
+  -- ── DOS ARRANJOS DIRECTOS (decreto do operador) ──────────────────────────
+  -- O giro cyclico (supra) serve enquanto os arranjos são dous; querendo-se um
+  -- arranjo CERTO, porém, o cyclo obriga a contar quantas vezes se prema — e a
+  -- errar, se o estado corrente não fôr o suposto. Ora se atam as duas lettras
+  -- que os nomeiam: «b» de brasileiro, «u» de americano (us). Ambas emittem
+  -- "kblayout::set", que o molecular applica por setxkbmap e relê em seguida,
+  -- de sorte que premir duas vezes a mesma tecla é idempotente. — Braga Us.
+  -- modkey+#56 (a lettra «b»): impõe o arranjo BRASILEIRO.
+  awful.key(
+    { modkey },
+    "#56",
+    function()
+      awesome.emit_signal("kblayout::set", "br")
+    end,
+    { description = "Keyboard layout: br", group = "System" }
+  ),
+  -- modkey+#30 (a lettra «u»): impõe o arranjo AMERICANO.
+  awful.key(
+    { modkey },
+    "#30",
+    function()
+      awesome.emit_signal("kblayout::set", "us")
+    end,
+    { description = "Keyboard layout: us", group = "System" }
   ),
   -- modkey+#22 (Braga Us): DECLARA a janella corrente como fluctuante — interroga o
   --                WM_CLASS, ancora a regra e a inscreve em rules.txt se ainda não consta.

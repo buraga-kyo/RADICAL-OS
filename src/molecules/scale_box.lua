@@ -42,6 +42,8 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 
 local base   = require("wibox.widget.base")
+local wibox  = require("wibox")
+local cairo  = require("lgi").cairo
 local matrix = require("gears.matrix")
 
 local M = {}
@@ -50,7 +52,9 @@ local M = {}
 local function new(child)
   local box = base.make_widget(nil, nil, { enable_properties = true })
   box._child = child
+  box._original = child
   box._scale = 1
+  box._snapshot = nil
 
   -- Mede o filho na medida BASE, alheia á escala (vide o LEMMA DO FIT
   -- CONGELADO no cabeçalho): medida constante = cache de fit sempre certeiro.
@@ -68,7 +72,35 @@ local function new(child)
   end
 
   function box:get_children() return { self._child } end
-  function box:set_children(c) self._child = c[1] end
+  function box:set_children(c)
+    self._original, self._child, self._snapshot = c[1], c[1], nil
+    self:emit_signal("widget::layout_changed")
+  end
+
+  function box:freeze(ctx, w, h)
+    if not self._original then return end
+    if not self._snapshot then
+      local superficie = wibox.widget.draw_to_image_surface(
+        self._original, math.ceil(w), math.ceil(h), cairo.Format.ARGB32, ctx)
+      self._snapshot = wibox.widget {
+        image = superficie, resize = false, widget = wibox.widget.imagebox,
+      }
+    end
+    if self._child == self._snapshot then return end
+    self._child = self._snapshot
+    self:emit_signal("widget::layout_changed")
+  end
+
+  function box:thaw()
+    if self._child == self._original then return end
+    self._child = self._original
+    self:emit_signal("widget::layout_changed")
+  end
+
+  function box:invalidate_snapshot()
+    self:thaw()
+    self._snapshot = nil
+  end
 
   -- Fixador da escala: confina a [0.01, 8] e reclama re-leiaute (a geometria muda).
   function box:set_scale(s)

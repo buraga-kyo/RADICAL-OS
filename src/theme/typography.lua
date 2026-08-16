@@ -80,13 +80,23 @@ return {
 
   -- ── Papéis do GAME MODE (a GLOBAL AGENDA vestida de systema pleno: barra
   --    grande, deck de telemetria grande — vide src/organisms/game_*.lua) ─────
-  game_tag     = mono..", ExtraBold 16", -- aba de tag grande da barra do topo
+  -- Aba de tag grande da barra do topo. EM XIROD, por decreto do operador («a
+  -- visualização dos nomes das áreas de trabalho com a fonte xirod»). Desvio
+  -- deliberado do DS §4 (que reserva a fonte de marca ao wordmark e aos rótulos):
+  -- o nome da área de trabalho é rótulo de MARCA, e não dado — tal qual o
+  -- game_lbl dos módulos do deck, que já a veste. Corpo 14 (e não 16 do mono):
+  -- a Xirod desenha caixa-alta cheia, mais alta que a mono ao mesmo corpo.
+  game_tag     = disp.." 14",
   game_clock   = mono..", ExtraBold 20", -- relógio HH:MM:SS da barra do topo
   game_wordmark= disp.." 28",            -- wordmark Xirod (barra do topo e écran de carga)
   game_readout = mono..", ExtraBold 16", -- leitura grande dos módulos do deck (era 26 no deck de 340px)
   game_unit    = mono..", Bold 9",       -- prefixo/unidade da leitura grande
   game_lbl     = disp.." 11",            -- marca do módulo (GPU/CPU/…) em Xirod, peça de marca
   game_sub     = mono..", Bold 8",       -- células/sub-rótulos do deck raso
+  -- Papel das pílulas da barra grande (sigla do teclado, mez do calendário): DADO, e
+  -- por isso mono (DS §4) — a Xirod fica ao nome da área e ao wordmark. Corpo 14: lê-se
+  -- de relance na fita de 40px sem competir com o relógio de 20. — Braga Us.
+  game_pill    = mono..", ExtraBold 14",
   game_status  = mono..", ExtraBold 12", -- linha de estado do écran de carga
 
   -- ── Funcção `display` — a fonte de marca, ao serviço de Braga Us ─────────

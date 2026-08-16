@@ -45,6 +45,8 @@ return function(s, deps)
   local nav = {
     deck_step = agenda and agenda.deck_step,
     deck_home = agenda and agenda.deck_home,
+    deck_is_animating = agenda and agenda.deck_is_animating,
+    quality_mode = agenda and agenda.quality_mode,
   }
 
   local function build()
@@ -61,7 +63,7 @@ return function(s, deps)
       agenda.on_progress(function(done, total, stage)
         if loader:is_shown() then
           loader:set_progress(done, total, stage)
-          if agenda.is_ready() then loader:hide() end
+          if agenda.is_presentable() then loader:hide() end
         end
       end)
     end
@@ -76,7 +78,7 @@ return function(s, deps)
     telemetry:start()
     -- o loader SÓ quando ha trabalho (cache frio ou pós-TTL); com os quadros
     -- já residentes a entrada é instantânea, sem écran algum.
-    if agenda and agenda.is_ready and not agenda.is_ready() then
+    if agenda and agenda.is_presentable and not agenda.is_presentable() then
       loader:show()
     end
   end
@@ -110,19 +112,31 @@ return function(s, deps)
     if on then enter() else exit() end
   end
 
-  tag.connect_signal("property::selected", function(t)
+  local function ao_seleccionar_tag(t)
     if t.screen == s then sync() end
-  end)
-  tag.connect_signal("property::name", function(t)
+  end
+  local function ao_renomear_tag(t)
     if t.screen == s then sync() end
-  end)
+  end
+  tag.connect_signal("property::selected", ao_seleccionar_tag)
+  tag.connect_signal("property::name", ao_renomear_tag)
 
   -- Ao arranque a tag 1 já nasceu eleita; espia-se deferido — e DEPOIS da
   -- delayed_call da agenda (enfileirada primeiro em radical_wm/init.lua),
   -- donde o véu mapeia antes das barras. A ordem importa e favorece-nos.
   gears.timer.delayed_call(sync)
 
-  return { enter = enter, exit = exit }
+  local api = { enter = enter, exit = exit }
+  function api:destroy()
+    exit()
+    if ttl_timer then ttl_timer:stop(); ttl_timer = nil end
+    tag.disconnect_signal("property::selected", ao_seleccionar_tag)
+    tag.disconnect_signal("property::name", ao_renomear_tag)
+    if topbar then topbar:destroy() end
+    if telemetry then telemetry:destroy() end
+    if loader then loader:destroy() end
+  end
+  return api
 end
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas

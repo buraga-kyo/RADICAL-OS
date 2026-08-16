@@ -12,12 +12,13 @@
 -- Compêndio urdido com method pelo insigne geómetra Braga Us.
 -- ══════════════════════════════════════════════════════════════════════════
 local awful = require("awful")
-local wibox = require("wibox")
 local dpi = require("beautiful").xresources.apply_dpi
 local mt = require("src.theme.metrics")
-local p = require("src.theme.palette")
-local panel = require("src.tools.panel")
-local Icon = require("src.tools.icons")
+local geometria_valhalla = require("src.theme.geometria_valhalla")
+-- (Sahiram com o painel INTERNATIONAL: `wibox`, que lhe compunha o corpo; `panel`, que lhe
+--  dava a moldura; `Icon`, que lhe punha o relógio ao canto; e a palette `p`, que sómente
+--  a esse ícone emprestava a sua tinta. Este manuscripto, ora, nada mais compõe por si —
+--  só congrega os organismos que se compõem a si próprios.)
 
 -- ─────────────────────────────────────────────────────────────────────────
 -- LEMMA I — Da eleição do écran primário legítimo.
@@ -155,7 +156,8 @@ awful.screen.connect_for_each_screen(
     -- ----- BARRA SUPERIOR ----- (a coroa do écran: taglist, controlos de tag, bandeja, teclado, poder)
     -- A antiga radical_bar (ilha-esquerda de segmentos powerline) foi retirada do boot: a barra
     -- unifica-se agora n'UMA só wibar rasa, cuja senhoria compete ao control_center. A tagctl já
-    -- inscreve por si o invariante _preserve_colors; a systray e o kblayout tomam a secção direita.
+    -- inscreve por si o invariante _preserve_colors; o kblayout toma a secção direita (a bandeja
+    -- do systema sahiu por decreto do operador — não mais se exhibem apps de segundo plano).
     -- O GUIA DE DISPOSIÇÕES (layoutbox) volta ao serviço, ora ao CANTO SUPERIOR-ESQUERDO,
     -- ANTES das abas de área de trabalho (decreto do operador). Vai por opts.left_lead.
     s.layout_box   = require("src.organisms.layout_list")(s)
@@ -164,17 +166,15 @@ awful.screen.connect_for_each_screen(
     -- rodapé. Só rótulos; acendem-se ao attingir-se o limiar de user_vars.telemetry.
     s.monitor_chips = require("src.organisms.monitor_chips")(s)
     s.powerbutton  = require("src.molecules.power")()
-    s.systray      = require("src.organisms.systray")(s)
     s.kblayout     = require("src.molecules.kblayout")(s)
 
     -- ----- PAINÉIS (por columnas — residem DENTRO dos dashboards ao-clique) -----
     -- Larguras verba a verba do kit dashboards.jsx (DESIGN_SYSTEM §5), em logar do antigo W=520
     -- uniforme: INFO/USAGE/IP/PROTOCOLS/net-GRAPH/INTERNATIONAL 236; PROCESS/system-GRAPH 264;
-    -- CONNECTIONS/APPLICATIONS 300; CALENDAR 252.
+    -- CONNECTIONS/APPLICATIONS 300. (CALENDAR 252 já não se instancia — vide infra.)
     local W236 = dpi(mt.panel_w_236)
     local W264 = dpi(mt.panel_w_264)
     local W300 = dpi(mt.panel_w_300)
-    local W252 = dpi(mt.panel_w_252)
     s.info_panel         = require("src.organisms.info_panel") { w = W236 }
     s.usage_panel        = require("src.organisms.usage_panel") { w = W236 }
     s.system_graph_panel = require("src.organisms.system_graph_panel") { w = W264 }
@@ -185,28 +185,13 @@ awful.screen.connect_for_each_screen(
     s.connections_panel  = require("src.organisms.connections_panel") { w = W300 }
     s.apps_panel         = require("src.organisms.apps_panel") { w = W300 }
     s.downloads_panel    = require("src.organisms.downloads_panel") { w = W300 }
-    s.calendar_panel     = require("src.organisms.calendar_panel") { w = W252 }
 
-    -- O painel INTERNATIONAL conserva-se montado como hoje (os quatro relógios do mundo); só a
-    -- sua largura passa a 236 (§5), donde a largura interior de cada relógio se ajusta ao vão.
-    local WC_W = W236 - dpi(2 * mt.pad_panel) -- largura interior (236 menos os 8+8 de guarnição do corpo)
-    s.clock_br = require("src.molecules.world_clock") { city = "BRASIL", timezone = "America/Sao_Paulo", country = "br", width = WC_W }
-    s.clock_fr = require("src.molecules.world_clock") { city = "FRANCA", timezone = "Europe/Paris", country = "fr", width = WC_W }
-    s.clock_jp = require("src.molecules.world_clock") { city = "JAPAO", timezone = "Asia/Tokyo", country = "jp", width = WC_W }
-    s.clock_us = require("src.molecules.world_clock") { city = "EUA", timezone = "America/New_York", country = "us", width = WC_W }
-    s.international_panel = panel({
-      title = "INTERNATIONAL",
-      w = W236,
-      right_icon = Icon("clock", { size = dpi(14), color = p.text_muted }),
-      body = wibox.widget {
-        s.clock_br,
-        s.clock_fr,
-        s.clock_jp,
-        s.clock_us,
-        spacing = dpi(6),
-        layout = wibox.layout.fixed.vertical,
-      },
-    })
+    -- [DO CALENDÁRIO E DOS RELÓGIOS DO MUNDO. Extincta a pílula da data, e com ella o
+    --  dashboard TIME que a mesma abria, cessou de existir sítio onde estes painéis se
+    --  pudessem manifestar. Deixam, pois, de se instanciar: a táboa calendárica do mez
+    --  (CALENDAR, 252) e o painel INTERNATIONAL com os seus quatro relógios (BRASIL,
+    --  FRANÇA, JAPÃO, EUA) — cada qual com o seu despertar próprio. Não é economia de
+    --  pixels, senão de memória e de despertares: nenhum d'elles se podia ver. — Braga Us.]
 
     -- ----- CENTRO DE COMMANDO: a wibar superior (tags | lozangos | relógio) e os dashboards -----
     -- As colunas seguem verba a verba o kit dashboards.jsx (DESIGN_SYSTEM §5), compostas SÓ de
@@ -216,11 +201,10 @@ awful.screen.connect_for_each_screen(
       left_widgets  = { s.taglist, s.tag_controls },   -- secção esquerda da wibar (a tagctl encaixa -22)
       left_chips    = s.monitor_chips,                 -- a fita de telemetria, APÓS a concha
       center_widget = s.tasklist,                      -- CENTRO: a fita de programmas abertos (tasklist)
-      right_extra   = { s.systray, s.kblayout },       -- bandeja + teclado, entre o relógio e o poder
+      right_kb      = s.kblayout,                      -- o arranjo do teclado, antes do poder
       right_widget  = s.powerbutton,                   -- o botão do poder, ao extremo direito
       system_cols  = { { s.info_panel, s.usage_panel }, { s.system_graph_panel, s.process_panel } },
       network_cols = { { s.net_graph_panel, s.ip_panel, s.protocols_donut }, { s.connections_panel, s.apps_panel, s.downloads_panel } },
-      time_cols    = { { s.calendar_panel }, { s.international_panel } },
     })
 
     -- ----- LANÇADOR: botão GIF circular ao canto inferior-direito e menu de programmas -----
@@ -230,6 +214,34 @@ awful.screen.connect_for_each_screen(
     -- baralho de cartas do segundo cérebro do Notion). O organismo mesmo se ata
     -- ao signal property::selected e só se manifesta na tag homónima; nas
     -- demais áreas de trabalho tudo permanece tal e qual está. -----
+    if s.game_mode and s.game_mode.destroy then s.game_mode:destroy() end
+    if s.vis_window and s.vis_window.destroy then s.vis_window:destroy() end
+    local opcoes_vis = user_vars.vis or {}
+    local nome_da_agenda = (user_vars.global_agenda and user_vars.global_agenda.tag)
+      or "GLOBAL AGENDA"
+    local function tag_da_agenda()
+      for _, etiqueta in ipairs(s.tags) do
+        if etiqueta.name == nome_da_agenda then return etiqueta end
+      end
+    end
+    local function caixa_da_vis()
+      local tela = s.geometry
+      local zona = geometria_valhalla.resolver("retrato", tela.width)
+      return {
+        x = tela.x + zona.x,
+        y = tela.y + dpi((user_vars.game_mode or {}).topbar_h or 48) + zona.y,
+        width = zona.width,
+        height = zona.height,
+      }
+    end
+    s.vis_window = require("src.organisms.vis_window")(s, {
+      classes = opcoes_vis.classes,
+      cmd = opcoes_vis.cmd,
+      marca = opcoes_vis.marca,
+      geometry = caixa_da_vis,
+      tag = tag_da_agenda,
+    })
+    if s.global_agenda and s.global_agenda.destroy then s.global_agenda:destroy() end
     s.global_agenda = require("src.organisms.global_agenda")(s)
 
     -- ----- GAME MODE: a metamorphose da GLOBAL AGENDA em systema pleno (barra

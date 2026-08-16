@@ -52,12 +52,20 @@ local beautiful = require("beautiful")
 local dpi       = beautiful.xresources.apply_dpi
 local lgi       = require("lgi")
 local cairo     = lgi.cairo
+local GLib      = lgi.GLib
 
 local p         = require("src.theme.palette")
 local ft        = require("src.theme.typography")
 local txt       = require("src.atoms.txt")
 local shapes    = require("src.tools.shapes")
 local scale_box = require("src.molecules.scale_box")
+local agenda_store = require("src.tools.agenda_store")
+local cache_manifest = require("src.tools.frame_cache_manifest")
+local frame_governor = require("src.tools.frame_governor")
+local agenda_rules = require("src.tools.agenda_rules")
+local agenda_alarm = require("src.tools.agenda_alarm")
+local modelo_sala = require("src.tools.modelo_sala")
+local sala_valhalla = require("src.organisms.sala_valhalla")
 
 local DATA = require("src.assets.global_agenda_data")
 
@@ -66,6 +74,7 @@ local UGA          = (user_vars and user_vars.global_agenda) or {}
 local TAG_NAME     = UGA.tag or "GLOBAL AGENDA"
 local GIF_STRIDE   = math.max(1, math.floor(tonumber(UGA.gif_stride) or 2))
 local GIF_INTERVAL = (tonumber(UGA.gif_interval) or 0.1) * GIF_STRIDE
+local GIF_LOAD_INTERVAL = math.max(0.01, tonumber(UGA.gif_load_interval) or 0.04)
 local ALARM_SOUND  = UGA.alarm_sound or "/usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga"
 local REWARD_SOUND = UGA.reward_sound or "/usr/share/sounds/freedesktop/stereo/complete.oga"
 
@@ -74,68 +83,30 @@ local GIF_PATH   = CONFIG_DIR .. "src/assets/global_agenda_bg.gif"
 local STATE_PATH = CONFIG_DIR .. "src/assets/global_agenda_state.lua"
 local _cache     = os.getenv("XDG_CACHE_HOME") or ((os.getenv("HOME") or "/tmp") .. "/.cache")
 local FRAMES_DIR = _cache .. "/awesome/agenda_bg_v1/"
+local GIF_SIGNATURE = cache_manifest.assinatura(GIF_PATH, GIF_STRIDE)
 
--- A cadência do baralho: game_mode.fps, ou a TAXA NATIVA do monitor (decreto
--- do operador: «tudo FLUIDO SEM DELAY» — e o fit congelado do scale_box tornou
--- o tick barato: só matriz + pintura, nenhuma re-medição de Pango).
-local GM_FPS = tonumber(user_vars.game_mode and user_vars.game_mode.fps)
-  or tonumber(user_vars.performance and user_vars.performance.refresh_rate) or 60
-local DECK_DT = 1 / GM_FPS
--- A pressa do tween (decaimento exponencial por segundo): 30 assenta em ~100ms
--- — vivo á roda, sem borracha. Token game_mode.deck_snap.
-local DECK_SNAP = tonumber(user_vars.game_mode and user_vars.game_mode.deck_snap) or 30
+-- O baralho não persegue a taxa physica do monitor: cada passo invalida o
+-- leiaute das cartas, donde 165 chamadas seriam trabalho sem ganho perceptível.
+local GM = (user_vars and user_vars.game_mode) or {}
+local DECK_FPS_MODES = GM.deck_fps_modes or { tonumber(GM.deck_fps) or 60, 45, 30 }
+local GIF_RATE_MODES = GM.gif_rate_modes or { 1, 1.5, 0 }
+local DECK_FPS = math.max(20, tonumber(DECK_FPS_MODES[1]) or 60)
+local DECK_DT = 1 / DECK_FPS
+local DECK_DURATION = math.max(0.05,
+  tonumber(user_vars.game_mode and user_vars.game_mode.deck_duration) or 0.12)
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO I — DO ESTADO PERSISTENTE (o pergaminho mutável)
 -- ══════════════════════════════════════════════════════════════════════════
-local function today() return os.date("%Y-%m-%d") end
-
--- Serializador de táboas simples (cadeias/números/booleanos/táboas aninhadas),
--- de chaves ordenadas — para que o diff do ficheiro de estado seja legível.
-local function ser(v, ind)
-  local t = type(v)
-  if t == "string" then return string.format("%q", v) end
-  if t == "number" or t == "boolean" then return tostring(v) end
-  if t ~= "table" then return "nil" end
-  local keys = {}
-  for k in pairs(v) do keys[#keys + 1] = k end
-  table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
-  local parts = {}
-  for _, k in ipairs(keys) do
-    local ks = (type(k) == "string") and string.format("[%q]", k) or ("[" .. tostring(k) .. "]")
-    parts[#parts + 1] = ind .. "  " .. ks .. " = " .. ser(v[k], ind .. "  ")
-  end
-  return "{\n" .. table.concat(parts, ",\n") .. "\n" .. ind .. "}"
-end
+local today = agenda_rules.hoje
 
 local state
 local function fresh_state()
-  return {
-    day         = today(),
-    xp          = 0,     -- XP acumulado de toda a campanha
-    spent       = 0,     -- moedas ⬡ já gastas na Loja
-    quests_done = {},    -- [id] = true (as missões de HOJE)
-    alarm_fired = {},    -- [id] = true (alarmes já soados HOJE)
-    alarms_on   = {},    -- [id] = false para desarmar (omisso = armado)
-    habits      = {},    -- [data]["id"] = true
-    owned       = {},    -- [nome da recompensa] = true
-  }
+  return agenda_store.novo_estado(today())
 end
 
 local function load_state()
-  local chunk = loadfile(STATE_PATH)
-  if chunk then
-    local ok, t = pcall(chunk)
-    if ok and type(t) == "table" then
-      state = t
-      -- Provêem-se as chaves que faltem (estado de versão anterior).
-      for k, v in pairs(fresh_state()) do
-        if state[k] == nil then state[k] = v end
-      end
-      return
-    end
-  end
-  state = fresh_state()
+  state = agenda_store.carregar(STATE_PATH, fresh_state())
 end
 
 -- Gravação DEBOUNCED: muitas mutações n'um só lance (v.g. série de cliques)
@@ -146,12 +117,7 @@ local function save_state()
   save_pending = true
   gears.timer.delayed_call(function()
     save_pending = false
-    local f = io.open(STATE_PATH, "w")
-    if not f then return end
-    f:write("-- Estado runtime da GLOBAL AGENDA — ESCRIPTO PELO ORGANISMO, não editar à mão.\n")
-    f:write("-- (missões/hábitos do dia, XP, moedas, alarmes; vide global_agenda.lua)\n")
-    f:write("return " .. ser(state, "") .. "\n")
-    f:close()
+    agenda_store.salvar(STATE_PATH, state)
   end)
 end
 
@@ -175,45 +141,18 @@ end
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO II — DA ECONOMIA DO JOGO (XP, níveis, moedas)
 -- ══════════════════════════════════════════════════════════════════════════
-local XP_PER_LEVEL = 250
-local RANKS = { "NOVATO", "INICIADO", "OPERADOR", "VETERANO", "ELITE", "MESTRE", "LENDA" }
-
-local function level_of(xp) return math.floor(xp / XP_PER_LEVEL) + 1 end
-local function level_progress(xp) return (xp % XP_PER_LEVEL) / XP_PER_LEVEL end
-local function rank_of(xp) return RANKS[math.min(level_of(xp), #RANKS)] end
-local function coins() return math.max(0, math.floor(state.xp) - math.floor(state.spent)) end
+local XP_PER_LEVEL = agenda_rules.XP_POR_NIVEL
+local level_of = agenda_rules.nivel
+local level_progress = agenda_rules.progresso_do_nivel
+local rank_of = agenda_rules.patente
+local function coins() return agenda_rules.moedas(state.xp, state.spent) end
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO III — DO CALENDÁRIO EM LÍNGUA PORTUGUESA (sem depender do locale)
 -- ══════════════════════════════════════════════════════════════════════════
-local DIAS  = { "DOMINGO", "SEGUNDA", "TERÇA", "QUARTA", "QUINTA", "SEXTA", "SÁBADO" }
-local MESES = { "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ" }
-
-local function date_line()
-  local d = os.date("*t")
-  return string.format("%s · %02d %s %d", DIAS[d.wday], d.day, MESES[d.month], d.year)
-end
-
-local function time_block()
-  local h = os.date("*t").hour
-  if h >= 5 and h < 12 then return "☀️ MANHÃ" end
-  if h >= 12 and h < 18 then return "✅ TARDE" end
-  return "🌖 NOITE"
-end
-
--- Minutos até à próxima missão (o 01:00 da leitura conta como o dia seguinte).
-local function next_quest()
-  local now = os.date("*t")
-  local nowm = now.hour * 60 + now.min
-  local best, bestd
-  for _, q in ipairs(DATA.quests) do
-    local hh, mm = q.time:match("^(%d+):(%d+)$")
-    local qm = tonumber(hh) * 60 + tonumber(mm)
-    local delta = (qm - nowm) % 1440
-    if delta > 0 and (not bestd or delta < bestd) then best, bestd = q, delta end
-  end
-  return best, bestd
-end
+local date_line = agenda_rules.linha_da_data
+local time_block = agenda_rules.periodo_do_dia
+local function next_quest() return agenda_rules.proxima_missao(DATA.quests) end
 
 -- ══════════════════════════════════════════════════════════════════════════
 --   LIVRO IV — DA FÁBRICA (uma por écran primário)
@@ -224,11 +163,20 @@ return function(s)
 
   local geo = s.geometry
   local W, H = geo.width, geo.height
+  local modo_de_qualidade = 1
+  local governador = frame_governor.novo {
+    janela = GM.quality_window,
+    limite_alto = GM.quality_high,
+    limite_baixo = GM.quality_low,
+    ao_mudar = function(modo) modo_de_qualidade = modo end,
+  }
 
   local CW = dpi(430)           -- largura de toda carta do baralho
   local refreshers = {}         -- as funcções de refresco, uma por carta
+  local invalidar_estampas
   local function refresh_all()
     for _, fn in ipairs(refreshers) do fn() end
+    if invalidar_estampas then invalidar_estampas() end
   end
 
   -- Declarações antecipadas do baralho (as cartas consultam o foco).
@@ -254,6 +202,7 @@ return function(s)
   local gif_surfaces, gif_frame, gif_w, gif_h = {}, 1, 1024, 576
   local gif_timer, gif_load_timer
   local gif_requested = false
+  local geracao_da_carga = 0
   -- Um cairo.Pattern POR QUADRO, forjado UMA vez no pouso do PNG (com o filtro
   -- NEAREST já assente): o antigo cr:get_source() engendrava um invólucro lgi
   -- novo A CADA DESENHO do écran inteiro. — Braga Us.
@@ -266,6 +215,7 @@ return function(s)
   -- O PROGRESSO DA CARGA (alimenta o écran-de-carga do game_mode): done/total
   -- por quadro decodificado; total 0 = indeterminado (o convert ainda lavra).
   local progress_cb, gif_total, gif_done, gif_ready = nil, 0, 0, false
+  local gif_presentable = false
   local function notify_progress(stage)
     if progress_cb then progress_cb(gif_done, gif_total, stage) end
   end
@@ -312,20 +262,26 @@ return function(s)
     cr:fill()
   end
 
-  local overlay -- (o véu-wibox; definido no Capítulo 4)
+  local overlay, anim_timer -- véu e animação, definidos nos capítulos seguintes
 
   local function gif_start()
+    local factor = tonumber(GIF_RATE_MODES[modo_de_qualidade]) or 1
+    if factor <= 0 then return end
     if gif_timer then
+      gif_timer.timeout = GIF_INTERVAL * factor
       if not gif_timer.started then gif_timer:start() end
       return
     end
     gif_timer = gears.timer {
-      timeout   = GIF_INTERVAL,
+      timeout   = GIF_INTERVAL * factor,
       autostart = true,
       callback  = function()
         if #gif_surfaces == 0 then return end
         if mousegrabber and mousegrabber.isrunning and mousegrabber.isrunning() then
           return -- não anima durante o mover/redimensionar de janela
+        end
+        if anim_timer and anim_timer.started then
+          return -- a resposta do baralho precede o ornamento do fundo
         end
         if overlay and not overlay.visible then
           gif_timer:stop() -- gate de segurança; hide() já o detém
@@ -340,24 +296,30 @@ return function(s)
     if gif_timer and gif_timer.started then gif_timer:stop() end
   end
 
-  -- Carga assíncrona: um quadro por tique de 1 ms (jamais se trava o laço).
+  -- Carga compassada: um quadro por tique, com respiro para entrada e desenho.
   -- Reporta o progresso por quadro — sucesso OU falha avançam o contador, de
   -- sorte que o écran-de-carga jamais estanca n'um PNG corrompido.
-  local function load_surfaces_async(paths)
+  local function load_surfaces_async(paths, geracao_pedida)
     if gif_load_timer then gif_load_timer:stop() end
     local index = 1
     gif_total, gif_done, gif_ready = #paths, 0, false
     notify_progress("A DECODIFICAR A CIDADE")
     gif_load_timer = gears.timer {
-      timeout   = 0.001,
+      timeout   = GIF_LOAD_INTERVAL,
       autostart = true,
       callback  = function()
+        if geracao_pedida ~= geracao_da_carga then
+          gif_load_timer:stop(); gif_load_timer = nil
+          return
+        end
+        if anim_timer and anim_timer.started then return end
         if index <= #paths then
           local ok, surf = pcall(gears.surface.load_uncached, paths[index])
           if ok and surf then
             gif_surfaces[#gif_surfaces + 1] = surf
             gif_patterns[#gif_surfaces]     = pattern_of(surf)
             if #gif_surfaces == 1 then
+              gif_presentable = true
               gif_w, gif_h = gears.surface.get_size(surf)
               gif_start()
               bg_widget:emit_signal("widget::redraw_needed")
@@ -381,49 +343,45 @@ return function(s)
   local function ensure_gif()
     if gif_requested then return end
     gif_requested = true
+    geracao_da_carga = geracao_da_carga + 1
+    local geracao_pedida = geracao_da_carga
     local dq = string.format("%q", FRAMES_DIR)
-    -- O MARCADOR .done: um convert INTERROMPIDO (queda de luz, kill) deixa
-    -- PNGs parciaes que a contagem nua aceitaria como cache válido — e o cyclo
-    -- tocaria truncado para sempre. Só ha cache havendo o marcador.
-    awful.spawn.easy_async_with_shell(
-      "[ -f " .. dq .. ".done ] && ls " .. dq .. "*.png 2>/dev/null | wc -l || echo 0",
-      function(stdout)
-      local cached = tonumber(stdout:match("%d+")) or 0
-      local function collect(n)
-        local paths = {}
-        for i = 0, n - 1, GIF_STRIDE do
-          paths[#paths + 1] = string.format("%sframe_%04d.png", FRAMES_DIR, i)
-        end
-        load_surfaces_async(paths)
+    local cached = cache_manifest.validar(FRAMES_DIR, GIF_SIGNATURE) or 0
+    local function collect(n)
+      local paths = {}
+      for i = 0, n - 1, GIF_STRIDE do
+        paths[#paths + 1] = string.format("%sframe_%04d.png", FRAMES_DIR, i)
       end
-      if cached > 0 then
-        collect(cached)
-      else
+      load_surfaces_async(paths, geracao_pedida)
+    end
+    if cached > 0 then
+      collect(cached)
+    else
         gif_total, gif_done = 0, 0 -- indeterminado: o convert ainda lavra
         notify_progress("A EXTRAHIR OS QUADROS")
-        -- o `&& touch .done` é DEPENDÊNCIA SEMÂNTICA (marca só o convert são),
-        -- não a fusão de membros independentes que a regra do ';' proscreve.
         local cmd = string.format(
-          "mkdir -p %s && { convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && touch %s.done; }; ls %s*.png 2>/dev/null | wc -l",
-          dq, GIF_PATH, dq, dq, dq)
-        awful.spawn.easy_async_with_shell(cmd, function(out)
+          "mkdir -p %s && rm -f %sframe_*.png %s.manifest %s.done && convert %q -coalesce +repage %sframe_%%04d.png 2>/dev/null && ls %sframe_*.png 2>/dev/null | wc -l",
+          dq, dq, dq, dq, GIF_PATH, dq, dq)
+        awful.spawn.easy_async_with_shell(cmd, function(out, _, _, codigo)
+          if geracao_pedida ~= geracao_da_carga then return end
           local n = tonumber(out:match("%d+")) or 0
-          if n > 0 then
+          if codigo == 0 and n > 0 then
+            cache_manifest.marcar(FRAMES_DIR, GIF_SIGNATURE, n)
             collect(n)
           else
             local ok, surf = pcall(gears.surface.load_uncached, GIF_PATH)
             if ok and surf then
               gif_surfaces = { surf }
               gif_patterns = { pattern_of(surf) }
+              gif_presentable = true
               gif_w, gif_h = gears.surface.get_size(surf)
               bg_widget:emit_signal("widget::redraw_needed")
             end
-            gif_ready = true -- estampa única (ou nada): não há mais o que esperar
+            gif_ready, gif_presentable = true, true
             notify_progress("PRONTO")
           end
         end)
-      end
-    end)
+    end
   end
 
   -- A EVICTION (chamada pelo game_mode, cache_ttl segundos após a sahida da
@@ -432,10 +390,11 @@ return function(s)
   -- convert), por trás do écran-de-carga. JAMAIS evicta com o véu á vista.
   local function release_frames()
     if overlay and overlay.visible then return end
+    geracao_da_carga = geracao_da_carga + 1
     gif_stop()
     if gif_load_timer then gif_load_timer:stop(); gif_load_timer = nil end
     gif_surfaces, gif_patterns = {}, {}
-    gif_frame, gif_requested, gif_ready = 1, false, false
+    gif_frame, gif_requested, gif_ready, gif_presentable = 1, false, false, false
     gif_total, gif_done = 0, 0
     collectgarbage("collect") -- os invólucros lgi soltam as superfícies C já
   end
@@ -1073,9 +1032,7 @@ return function(s)
 
   -- A geometria do trilho: o foco assenta a 42% da altura; a carta seguinte
   -- espreita do rodapé; a passada recolhe-se ao alto, menor e mais tênue.
-  local FOCUS_Y      = H * 0.42
-  local SPREAD_BELOW = H * 0.46
-  local SPREAD_ABOVE = H * 0.17
+  local FOCUS_Y, SPREAD_BELOW, SPREAD_ABOVE = H * 0.42, H * 0.46, H * 0.17
 
   -- Funcção do trilho (Braga Us). DOMÍNIO: t = i − pos (a distância da carta i
   -- ao foco, em cartas). CONTRA-DOMÍNIO: (y do CENTRO, escala, opacidade).
@@ -1097,6 +1054,9 @@ return function(s)
     local sb = scale_box(card)
     boxes[i] = sb
     deck_layout:add_at(sb, { x = W / 2, y = H + dpi(100) }) -- nascem sob o rodapé
+  end
+  invalidar_estampas = function()
+    for _, caixa in ipairs(boxes) do caixa:invalidate_snapshot() end
   end
 
   local pos, target = 1, 1
@@ -1143,19 +1103,44 @@ return function(s)
     end
   end
 
-  -- A animação: aproximação exponencial (o mesmo temperamento do lançador),
-  -- á taxa do monitor e com a pressa de DECK_SNAP (vide os tokens, supra).
-  local ALPHA = 1 - math.exp(-DECK_SNAP * DECK_DT)
-  local anim_timer
+  local inicio_da_animacao, posicao_inicial, ultimo_quadro
+  local deck_dt_atual = DECK_DT
+  local function descongelar_cartas()
+    for _, caixa in ipairs(boxes) do caixa:thaw() end
+  end
   local function animate()
+    inicio_da_animacao = GLib.get_monotonic_time()
+    ultimo_quadro = inicio_da_animacao
+    posicao_inicial = pos
+    for indice, caixa in ipairs(boxes) do
+      if caixa.visible or indice == target then
+        caixa:freeze(measure_ctx, CW, height_of(indice))
+      end
+    end
     if anim_timer and anim_timer.started then return end
     anim_timer = anim_timer or gears.timer {
       timeout  = DECK_DT,
       callback = function()
-        pos = pos + (target - pos) * ALPHA
-        if math.abs(target - pos) < 0.002 then
+        local agora = GLib.get_monotonic_time()
+        local modo_anterior = modo_de_qualidade
+        governador:observar((agora - ultimo_quadro) / 1e6, deck_dt_atual)
+        if modo_de_qualidade ~= modo_anterior then
+          local fps = tonumber(DECK_FPS_MODES[modo_de_qualidade]) or DECK_FPS
+          deck_dt_atual = 1 / math.max(20, fps)
+          anim_timer.timeout = deck_dt_atual
+          gif_stop()
+          gif_start()
+        end
+        ultimo_quadro = agora
+        local fraccao = (agora - inicio_da_animacao)
+          / (DECK_DURATION * 1e6)
+        if fraccao >= 1 then
           pos = target
           anim_timer:stop()
+          descongelar_cartas()
+        else
+          local curva = 1 - (1 - fraccao) ^ 3
+          pos = posicao_inicial + (target - posicao_inicial) * curva
         end
         apply_positions()
       end,
@@ -1194,13 +1179,14 @@ return function(s)
   local wordmark = txt { role = "title", text = "GLOBAL AGENDA", color = p.a(p.glow_soft, 0.92) }
   wordmark.font = ft.display_family .. " 22"
   local wordsub = txt { role = "micro", text = "SEGUNDO CÉREBRO // NOTION SYNC " .. DATA.synced_at, color = p.text_muted }
-  deck_layout:add_at(wibox.widget {
+  local wordmark_block = wibox.widget {
     wordmark, wordsub, spacing = dpi(2), layout = wibox.layout.fixed.vertical,
-  }, { x = dpi(28), y = dpi(18) })
+  }
+  deck_layout:add_at(wordmark_block, { x = dpi(28), y = dpi(18) })
 
   local hint = txt { role = "micro", text = "SCROLL ▼ NAVEGA O BARALHO · MEIO = INÍCIO", color = p.a(p.text_muted, 0.8), align = "center" }
-  deck_layout:add_at(wibox.widget { hint, forced_width = dpi(360), layout = wibox.layout.fixed.horizontal },
-    { x = W / 2 - dpi(180), y = H - dpi(46) })
+  local hint_block = wibox.widget { hint, forced_width = dpi(360), layout = wibox.layout.fixed.horizontal }
+  deck_layout:add_at(hint_block, { x = W / 2 - dpi(180), y = H - dpi(46) })
 
   -- ── O VÉU: wibox de écran inteiro, typo "desktop" (JAZ SOB os clientes e o
   --    picom não lhe applica desfoque — é janela opaca, sem forma recortada). ──
@@ -1215,19 +1201,45 @@ return function(s)
     height  = H,
     bg      = p.base,
   }
+  local sala = sala_valhalla {
+    largura = W,
+    modelo = modelo_sala.formar(state, DATA, agenda_rules),
+    retrato = CONFIG_DIR .. "src/assets/vis/neutra.png",
+  }
+  local sala_com_margem = wibox.widget {
+    sala,
+    top = dpi(GM.topbar_h or 48), bottom = dpi(GM.deck_h or 58),
+    widget = wibox.container.margin,
+  }
   overlay:setup {
     bg_widget,
-    deck_layout,
+    sala_com_margem,
     layout = wibox.layout.stack,
   }
 
-  -- A roda do rato sobre o véu governa o baralho (a troca de tag pela roda,
-  -- que a raiz nua oferece, cede aqui ao deck — as abas e as teclas seguem).
-  overlay:buttons(gears.table.join(
-    awful.button({}, 4, function() deck_set_target(target - 1) end),
-    awful.button({}, 5, function() deck_set_target(target + 1) end),
-    awful.button({}, 2, function() deck_set_target(1) end)
-  ))
+  -- A sala é simultânea: roda e botão central já não movimentam baralho algum.
+  overlay:buttons({})
+
+  -- Recompõe o domínio geométrico após alteração do écran. PRE-CONDIÇÃO: o
+  -- véu e as peças fixas já pertencem ao leiaute manual. EFFEITOS: actualiza a
+  -- janela, as grandezas do trilho e as posições; não altera estado do jogo.
+  -- FALHA: geometria sem grandeza positiva é ignorada, conservando a última
+  -- configuração sã. A recomposição inteira evita coordenadas de outro modo.
+  local function recompor_geometria()
+    local nova = s.geometry
+    if not nova or nova.width <= 0 or nova.height <= 0 then return end
+    geo, W, H = nova, nova.width, nova.height
+    FOCUS_Y, SPREAD_BELOW, SPREAD_ABOVE = H * 0.42, H * 0.46, H * 0.17
+    overlay.x, overlay.y = geo.x, geo.y
+    overlay.width, overlay.height = W, H
+    veil_memo = nil
+    deck_layout:move_widget(dots_widget, { x = W - dpi(34), y = H / 2 - (N * dpi(26)) / 2 })
+    deck_layout:move_widget(wordmark_block, { x = dpi(28), y = dpi(18) })
+    deck_layout:move_widget(hint_block, { x = W / 2 - dpi(180), y = H - dpi(46) })
+    apply_positions()
+    bg_widget:emit_signal("widget::redraw_needed")
+  end
+  s:connect_signal("property::geometry", recompor_geometria)
 
   -- ════════════════════════════════════════════════════════════════════════
   --   CAPÍTULO 5 — DOS RELÓGIOS (o do mostrador e o do despertador)
@@ -1251,34 +1263,32 @@ return function(s)
     apply_positions()
     if not clock_timer.started then clock_timer:start() end
     overlay.visible = true
+    if s.vis_window then s.vis_window:start() end
   end
 
   local function hide()
     if not overlay.visible then return end
+    if s.vis_window then s.vis_window:stop() end
     overlay.visible = false
     gif_stop()
     if clock_timer.started then clock_timer:stop() end
     if anim_timer and anim_timer.started then anim_timer:stop() end
+    descongelar_cartas()
     pos = target -- assenta-se o baralho; ao voltar, já está no logar
   end
 
   -- O DESPERTADOR (30 s, SEMPRE vivo — alarme sôa em qualquer tag). Também
   -- vigia o virar do dia, para que as missões renasçam à meia-noite.
-  gears.timer {
+  local alarm_timer = gears.timer {
     timeout   = 30,
     autostart = true,
     callback  = function()
       if rollover_if_needed() and overlay.visible then refresh_all() end
-      local hm = os.date("%H:%M")
-      for _, q in ipairs(DATA.quests) do
-        if q.time == hm
-          and state.alarms_on[q.id] ~= false
-          and not state.alarm_fired[q.id]
-          and not state.quests_done[q.id] then
-          state.alarm_fired[q.id] = true
-          save_state()
-          toast("⏰ HORA DA MISSÃO — " .. q.time, q.name .. "  (+" .. q.xp .. " XP à espera)", true, ALARM_SOUND)
-        end
+      local disparos = agenda_alarm.verificar(DATA.quests, state, os.date("%H:%M"))
+      if #disparos > 0 then save_state() end
+      for _, missao in ipairs(disparos) do
+        toast("⏰ HORA DA MISSÃO — " .. missao.time,
+          missao.name .. "  (+" .. missao.xp .. " XP à espera)", true, ALARM_SOUND)
       end
     end,
   }
@@ -1297,13 +1307,15 @@ return function(s)
     if on then show() else hide() end
   end
 
-  tag.connect_signal("property::selected", function(t)
+  local function ao_seleccionar_tag(t)
     if t.screen == s then sync_visibility() end
-  end)
+  end
+  tag.connect_signal("property::selected", ao_seleccionar_tag)
   -- O rename também conta (a tag pode ser rebaptizada pelo tag_menu).
-  tag.connect_signal("property::name", function(t)
+  local function ao_renomear_tag(t)
     if t.screen == s then sync_visibility() end
-  end)
+  end
+  tag.connect_signal("property::name", ao_renomear_tag)
 
   -- Ao arranque, as tags já nasceram eleitas ANTES d'este manuscripto: espia-se
   -- uma vez, deferido, para que o resto da composição assente primeiro.
@@ -1322,9 +1334,14 @@ return function(s)
   -- GUARDAS: (a) delayed_call, contra a reentrância do manage; (b) o signal
   -- torna a disparar para a tag-refúgio, cujo nome difere -> retorna cedo;
   -- (c) clientes sticky ficam (moram em toda tag por natureza, retagar é vão).
-  tag.connect_signal("tagged", function(t, c)
+  local function ao_receber_cliente(t, c)
     if t.screen ~= s or t.name ~= TAG_NAME then return end
     if c.sticky then return end
+    -- (d) A VIS é a ÚNICA moradora legítima d'este claustro. Ella não é figura
+    -- pintada por esta Casa, mas programma vivo em janella própria (vide
+    -- src/organisms/vis_window.lua), e o balcão a encaixa na zona do retrato.
+    -- Expulsá-la seria expulsar a personagem do seu próprio bar. — Braga Us.
+    if s.vis_window and s.vis_window:e_a_vis(c) then return end
     gears.timer.delayed_call(function()
       if not c.valid then return end
       -- ainda mora na agenda? (pode já ter sido movido n'este meio tempo)
@@ -1344,9 +1361,10 @@ return function(s)
       c:move_to_tag(refuge)
       if t.selected then refuge:view_only() end
     end)
-  end)
+  end
+  tag.connect_signal("tagged", ao_receber_cliente)
 
-  return {
+  local api = {
     overlay = overlay,
     show    = show,
     hide    = hide,
@@ -1361,12 +1379,35 @@ return function(s)
       end
     end,
     is_ready       = function() return gif_ready end,
+    is_presentable = function() return gif_presentable end,
     release_frames = release_frames,
     -- A roda sobre as superfícies do game mode (barra do topo, deck de
     -- telemetria) também navega o baralho — o véu não recebe o evento alli.
-    deck_step = function(d) deck_set_target(target + d) end,
-    deck_home = function() deck_set_target(1) end,
+    deck_step = function() end,
+    deck_home = function() end,
+    deck_is_animating = function() return false end,
+    quality_mode = function() return modo_de_qualidade end,
+    performance_snapshot = function()
+      local retrato = governador:retrato()
+      retrato.quadros_gif = #gif_surfaces
+      retrato.carga_feita = gif_done
+      retrato.carga_total = gif_total
+      retrato.animando = anim_timer ~= nil and anim_timer.started
+      return retrato
+    end,
   }
+  function api:destroy()
+    hide()
+    if alarm_timer.started then alarm_timer:stop() end
+    s:disconnect_signal("property::geometry", recompor_geometria)
+    tag.disconnect_signal("property::selected", ao_seleccionar_tag)
+    tag.disconnect_signal("property::name", ao_renomear_tag)
+    tag.disconnect_signal("tagged", ao_receber_cliente)
+    progress_cb = nil
+    overlay.visible = false
+    release_frames()
+  end
+  return api
 end
 -- ══════════════════════════════════════════════════════════════════════════
 --   Da lavra do eminente Doutor BRAGA US, Professor de Sciências Mathemáticas

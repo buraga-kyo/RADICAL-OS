@@ -52,9 +52,18 @@ return {
   -- que ora encara os clientes.
   topbar_h    = 19,                     -- altura da barra principal (metade de 38, a pedido)
   topbar_row_h = 18,                    -- altura ÚTIL do miolo (topbar_h menos o filete de 1px)
-  topbar_icon = 13,                     -- ícone dos widgets da barra de cima (tag/app/power/kb/leiaute)
+  topbar_icon = 13,                     -- ícone dos widgets da barra de cima (tag/app/kb/leiaute)
+  -- O PODER pede corpo maior que os demais: é o único glypho de puro contôrno (annel
+  -- aberto + haste), sem massa que o sustente ao olho, e foi por isso que o operador o
+  -- julgou «muito magro». Quinze é o máximo que a fita de 18px comporta conservando 1,5px
+  -- de folga em cada flanco. Anda de par com icons/svg/power_bold.svg. — Braga Us.
+  topbar_icon_power = 15,
   topbar_tray = 14,                     -- base_size dos ícones da systray (+2+2 de margem = 18 = topbar_row_h)
   topbar_tray_pad = 2,                  -- margem em redor da bandeja (era 6: estourava a fita rasa)
+  -- PENDÃO do arranjo do teclado: 16x11 conserva a razão 3:2 do átomo e deixa 3,5px de
+  -- folga na fita de 18. Supersede o glypho de teclado, cujas teclas miúdas se
+  -- empastavam n'um borrão a 13px. — Braga Us.
+  kb_flag_w = 16, kb_flag_h = 11,
   topbar_gap = 6,                        -- intervallo entre peças avulsas da barra (guia de leiautes ↔ abas)
   -- ENCAIXE dos lozangos de telemetria SOB a concha de governo. Mede-se pelo CHANFRO da
   -- concha (mt.chamfer = 5), que é a sua aresta direita, mais 2px de sobra — de sorte que o
