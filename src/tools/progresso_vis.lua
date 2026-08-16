@@ -33,4 +33,21 @@ function M.avaliar(texto, percentual, fase)
   return percentual, fase, texto
 end
 
+-- § Resume o registro para exhibição publica no balcão. Linhas capazes de
+-- portar segredo cedem logar a um aviso; caminhos pessoaes perdem o nome do lar.
+function M.resumir(texto, limite)
+  local linhas = {}
+  for linha in M.limpar(texto):gmatch("[^\n]+") do
+    local minuscula = linha:lower()
+    if minuscula:find("token") or minuscula:find("password")
+        or minuscula:find("authorization") or minuscula:find("secret") then
+      linha = "[LINHA SENSÍVEL PROTEGIDA]"
+    end
+    linha = linha:gsub("/home/[^/]+", "~"):sub(1, 92)
+    if linha:match("%S") then linhas[#linhas + 1] = linha end
+  end
+  while #linhas > (limite or 7) do table.remove(linhas, 1) end
+  return table.concat(linhas, "\n")
+end
+
 return M

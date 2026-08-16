@@ -19,4 +19,7 @@ porcento, fase = progresso.avaliar("RUNNING", porcento, fase)
 igual(porcento, 96, "serviços promptos")
 igual(fase, "SERVIÇOS PRONTOS", "fase final observável")
 
+texto = progresso.resumir("/home/bragaus/a\nAuthorization: Bearer abc\nfinal", 2)
+igual(texto, "[LINHA SENSÍVEL PROTEGIDA]\nfinal", "segredo protegido")
+
 print("Marcos de arranque da VIS comprovados.")
