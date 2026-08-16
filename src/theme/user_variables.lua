@@ -103,8 +103,8 @@ user_vars = {
     -- evento `ready`. Em modo de desenvolvimento o Electron pode annunciar-se
     -- por outro nome; por isso o rol admitte mais de um padrão.
     classes = { "VIS" },
-    -- Linha que a ergue. Em desenvolvimento, o servidor do electron-vite; ao
-    -- empacotar-se a aplicação, trocar pelo binário.
+    -- Linha que a ergue. O lançador constrói ante fonte nova e, nas entradas
+    -- seguintes, executa directamente o artefacto conservado em disco.
     cmd     = "export PATH=" .. home .. "/.npm-global/bin:$PATH && "
       .. home .. "/.config/awesome/src/scripts/vis_runtime.sh "
       .. home .. "/Documentos/airi",
