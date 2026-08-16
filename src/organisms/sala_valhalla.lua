@@ -1,0 +1,47 @@
+-- Organismo presentacional da sala VALHALLA; dados entram pelo modelo.
+
+local wibox = require("wibox")
+local geometria = require("src.theme.geometria_valhalla")
+local painel = require("src.molecules.painel_valhalla")
+local lista = require("src.molecules.lista_valhalla")
+
+
+-- § Posiciona uma composição pronta na zona exacta. A função não calcula
+-- conteúdo: limita-se à transformação geométrica definida pelos tokens.
+local function colocar(plano, componente, zona, largura)
+  local caixa = geometria.resolver(zona, largura)
+  componente.forced_width = caixa.width
+  componente.forced_height = caixa.height
+  plano:add_at(componente, caixa)
+  return componente
+end
+
+
+-- § Traduz a lista declarativa do modelo na molécula canônica de linhas.
+local function corpo(modelo, chave, escala)
+  return lista { linhas = modelo[chave] or {}, escala = escala }
+end
+
+
+-- § Compõe organismos menores n'um plano completo. A sala não lê disco, não
+-- sonda processos e não governa acções; por isso renderiza igualmente uma prova.
+return function(opcoes)
+  opcoes = opcoes or {}
+  local largura = assert(opcoes.largura, "largura da sala ausente")
+  local escala = largura / geometria.largura_da_arte
+  local modelo = opcoes.modelo or {}
+  local plano = wibox.layout.manual()
+
+  local function adicionar(zona, titulo, chave, direito)
+    return colocar(plano, painel {
+      titulo = titulo,
+      direito = direito,
+      corpo = corpo(modelo, chave, escala),
+      escala = escala,
+    }, zona, largura)
+  end
+
+  plano._sala_modelo = modelo
+  plano._sala_adicionar = adicionar
+  return plano
+end
