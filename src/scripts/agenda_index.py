@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Índice SQLite reconstruível do ledger da GLOBAL AGENDA."""
 
+import argparse
 import json
 import os
 import sqlite3
@@ -66,3 +67,32 @@ def consultar_series(banco: Path, dias: int, fim: date | None = None) -> list[di
         ).fetchall()
     return [{"dia": r[0], "frente": r[1], "origem": r[2],
              "valor": r[3], "eventos": r[4]} for r in linhas]
+
+
+# § 3. Expõe reconstrução e consulta como operações finitas de processo. O WM
+# poderá invocá-las por easy_async sem conservar conexão ou serviço residente.
+def main() -> None:
+    """Executa reconstrução integral ou consulta agregada."""
+    dados = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    raiz = dados / "radical/agenda"
+    analisador = argparse.ArgumentParser(description=__doc__)
+    comandos = analisador.add_subparsers(dest="comando", required=True)
+    refazer = comandos.add_parser("rebuild")
+    refazer.add_argument("--ledger", type=Path, default=raiz)
+    refazer.add_argument("--banco", type=Path, default=raiz / "indice.sqlite3")
+    consultar = comandos.add_parser("series")
+    consultar.add_argument("--banco", type=Path, default=raiz / "indice.sqlite3")
+    consultar.add_argument("--dias", type=int, default=90)
+    consultar.add_argument("--fim", type=date.fromisoformat)
+    argumentos = analisador.parse_args()
+    if argumentos.comando == "rebuild":
+        total = reconstruir(argumentos.ledger, argumentos.banco)
+        resultado = {"estado": "reconstruído", "eventos": total}
+    else:
+        resultado = {"series": consultar_series(
+            argumentos.banco, argumentos.dias, argumentos.fim)}
+    print(json.dumps(resultado, ensure_ascii=False, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()
