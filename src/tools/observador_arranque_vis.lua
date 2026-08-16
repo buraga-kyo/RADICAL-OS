@@ -8,7 +8,8 @@ return function(opcoes)
   opcoes = opcoes or {}
   local api = { percentual = 2, fase = "SOLICITANDO PROCESSO", texto = "" }
   local activo, consulta_em_curso = false, false
-  local inicio = 0
+  local inicio, ultimo_avanco, ultima_cauda = 0, 0, ""
+  local fase_real = api.fase
 
   -- § Publica uma cópia finita do estado; o receptor não pode alterar o
   -- observador. O tempo decorre do relógio monotónico provido por gears.
@@ -28,8 +29,15 @@ return function(opcoes)
     awful.spawn.easy_async_with_shell(comando, function(saida)
       consulta_em_curso = false
       if not activo then return end
-      api.percentual, api.fase = progresso.avaliar(
-        saida, api.percentual, api.fase)
+      local anterior = api.percentual
+      api.percentual, fase_real = progresso.avaliar(
+        saida, api.percentual, fase_real)
+      local agora = gears.timer.seconds()
+      if saida ~= ultima_cauda or api.percentual > anterior then
+        ultima_cauda, ultimo_avanco = saida, agora
+      end
+      api.fase = (agora - ultimo_avanco >= (opcoes.limite_trava or 25))
+        and "POSSÍVEL TRAVA" or fase_real
       api.texto = progresso.resumir(saida, 7)
       publicar()
     end)
@@ -39,6 +47,7 @@ return function(opcoes)
   function api:iniciar()
     self.percentual, self.fase, self.texto = 2, "SOLICITANDO PROCESSO", ""
     inicio, activo = gears.timer.seconds(), true
+    ultimo_avanco, ultima_cauda, fase_real = inicio, "", self.fase
     publicar(); colher(); relogio:start()
   end
   function api:concluir()
