@@ -11,7 +11,7 @@ function M.formar(estado, dados, regras)
   local modelo = {
     data = hoje,
     humor = "NEUTRA",
-    estado_da_vis = "TEXTO LOCAL",
+    estado_da_vis = "CARREGANDO",
     cronometro = "25:00",
     capital = {
       { texto = "MOEDAS", detalhe = tostring(moedas) },
