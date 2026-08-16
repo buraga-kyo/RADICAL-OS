@@ -80,6 +80,26 @@ def appender_evento(evento: dict, raiz: Path) -> Path:
     return caminho
 
 
+# § 5. Percorre os volumes pela ordem de seus nomes e cada linha pela ordem
+# material. Uma linha corrompida interrompe a derivação, pois saltá-la inventaria
+# um estado que jámais poderia ser demonstrado pelo livro completo.
+def ler_eventos(raiz: Path) -> list[dict]:
+    """Lê e valida todos os eventos, accusando precisamente a linha inválida."""
+    eventos = []
+    for caminho in sorted(raiz.glob("eventos-????-??.jsonl")):
+        with caminho.open(encoding="utf-8") as volume:
+            for numero, linha in enumerate(volume, 1):
+                if not linha.strip():
+                    continue
+                try:
+                    evento = json.loads(linha)
+                    validar_evento(evento)
+                except (json.JSONDecodeError, TypeError, ValueError) as erro:
+                    raise ValueError(f"{caminho}:{numero}: {erro}") from erro
+                eventos.append(evento)
+    return eventos
+
+
 # § 5. Reúne os termos da linha no instante do processo auxiliar. O metadata
 # chega como JSON por contracto externo, mas só entra no livro após ser objecto.
 def construir_evento(argumentos: argparse.Namespace) -> dict:
