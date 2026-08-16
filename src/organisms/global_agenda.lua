@@ -1217,13 +1217,8 @@ return function(s)
     layout = wibox.layout.stack,
   }
 
-  -- A roda do rato sobre o véu governa o baralho (a troca de tag pela roda,
-  -- que a raiz nua oferece, cede aqui ao deck — as abas e as teclas seguem).
-  overlay:buttons(gears.table.join(
-    awful.button({}, 4, function() deck_set_target(target - 1) end),
-    awful.button({}, 5, function() deck_set_target(target + 1) end),
-    awful.button({}, 2, function() deck_set_target(1) end)
-  ))
+  -- A sala é simultânea: roda e botão central já não movimentam baralho algum.
+  overlay:buttons({})
 
   -- Recompõe o domínio geométrico após alteração do écran. PRE-CONDIÇÃO: o
   -- véu e as peças fixas já pertencem ao leiaute manual. EFFEITOS: actualiza a
@@ -1386,11 +1381,9 @@ return function(s)
     release_frames = release_frames,
     -- A roda sobre as superfícies do game mode (barra do topo, deck de
     -- telemetria) também navega o baralho — o véu não recebe o evento alli.
-    deck_step = function(d) deck_set_target(target + d) end,
-    deck_home = function() deck_set_target(1) end,
-    deck_is_animating = function()
-      return anim_timer ~= nil and anim_timer.started
-    end,
+    deck_step = function() end,
+    deck_home = function() end,
+    deck_is_animating = function() return false end,
     quality_mode = function() return modo_de_qualidade end,
     performance_snapshot = function()
       local retrato = governador:retrato()
