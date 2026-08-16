@@ -16,7 +16,7 @@ return function(opcoes)
   local function publicar()
     if opcoes.ao_mudar then opcoes.ao_mudar {
       percentual = api.percentual, fase = api.fase, texto = api.texto,
-      segundos = math.max(0, math.floor(gears.timer.seconds() - inicio)),
+      segundos = math.max(0, os.time() - inicio),
     } end
   end
 
@@ -32,7 +32,7 @@ return function(opcoes)
       local anterior = api.percentual
       api.percentual, fase_real = progresso.avaliar(
         saida, api.percentual, fase_real)
-      local agora = gears.timer.seconds()
+      local agora = os.time()
       if saida ~= ultima_cauda or api.percentual > anterior then
         ultima_cauda, ultimo_avanco = saida, agora
       end
@@ -46,7 +46,7 @@ return function(opcoes)
   local relogio = gears.timer { timeout = 0.8, callback = colher }
   function api:iniciar()
     self.percentual, self.fase, self.texto = 2, "SOLICITANDO PROCESSO", ""
-    inicio, activo = gears.timer.seconds(), true
+    inicio, activo = os.time(), true
     ultimo_avanco, ultima_cauda, fase_real = inicio, "", self.fase
     publicar(); colher(); relogio:start()
   end
