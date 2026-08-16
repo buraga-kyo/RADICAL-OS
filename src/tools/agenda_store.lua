@@ -1,7 +1,30 @@
+local awful = require("awful")
+local gears = require("gears")
 local serializador = require("src.tools.lua_serializer")
 local ficheiro_atomico = require("src.tools.atomic_file")
 
 local M = {}
+local SCRIPT = gears.filesystem.get_configuration_dir() .. "src/scripts/agenda_ledger.py"
+
+
+-- § O evento atravessa uma fronteira de processo por vector de argumentos;
+-- nenhuma interpretação de shell nem escripta synchrona alcança o laço do WM.
+function M.appender(evento, ao_terminar)
+  assert(type(evento) == "table", "evento deve ser tabela")
+  local meta = evento.meta_json or "{}"
+  local argumentos = {
+    "python3", SCRIPT, "append",
+    "--frente", assert(evento.frente, "frente ausente"),
+    "--tipo", assert(evento.tipo, "tipo ausente"),
+    "--valor", tostring(assert(evento.valor, "valor ausente")),
+    "--origem", assert(evento.origem, "origem ausente"),
+    "--meta-json", meta,
+  }
+  awful.spawn.easy_async(argumentos, function(saida, erro, razao, codigo)
+    local passou = razao == "exit" and codigo == 0
+    if ao_terminar then ao_terminar(passou, passou and saida or erro) end
+  end)
+end
 
 function M.novo_estado(dia)
   return {
