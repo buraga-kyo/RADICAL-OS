@@ -64,6 +64,14 @@ return function(s, opts)
   local cliente          -- o cliente vivo da VIS, se já apareceu
   local visivel = false  -- se o balcão está á vista (rege occultação)
   local a_erguer = false -- guarda contra invocação dupla durante o arranque
+  local estado = "DESLIGADA"
+  local ouvintes_estado = {}
+
+  local function mudar_estado(novo)
+    if estado == novo then return end
+    estado = novo
+    for _, ouvir in ipairs(ouvintes_estado) do ouvir(novo) end
+  end
 
   -- Predicado público — o claustro o consulta antes de expulsar um cliente.
   function api:e_a_vis(c)
@@ -97,7 +105,13 @@ return function(s, opts)
     if tag_agenda then c:tags({ tag_agenda }) end
     assentar(c)
     c.hidden = not visivel
-    c:connect_signal("unmanage", function() if cliente == c then cliente = nil end end)
+    mudar_estado(visivel and "PRONTA" or "DESLIGADA")
+    c:connect_signal("unmanage", function()
+      if cliente == c then
+        cliente = nil
+        mudar_estado(visivel and "ERRO" or "DESLIGADA")
+      end
+    end)
   end
 
   local function ao_gerir(c)
@@ -116,6 +130,12 @@ return function(s, opts)
   end
 
   function api:client() return (cliente and cliente.valid) and cliente or nil end
+  function api:state() return estado end
+  function api:on_state(ouvir)
+    if type(ouvir) ~= "function" then return end
+    ouvintes_estado[#ouvintes_estado + 1] = ouvir
+    ouvir(estado)
+  end
 
   -- Ergue o programma sómente se não houver cliente nem processo. A prova de
   -- existência faz-se por `pgrep -f`, assynchrona — jámais io.popen.
@@ -135,13 +155,15 @@ return function(s, opts)
 
   function api:start()
     visivel = true
+    mudar_estado("CARREGANDO")
     self:ensure_running()
     local c = self:client()
-    if c then c.hidden = false; assentar(c) end
+    if c then c.hidden = false; assentar(c); mudar_estado("PRONTA") end
   end
 
   function api:stop()
     visivel = false
+    mudar_estado("DESLIGADA")
     local c = self:client()
     if c then c.hidden = true end   -- o Electron suspende a pintura; CPU zero
   end
@@ -153,6 +175,7 @@ return function(s, opts)
     self:stop()
     client.disconnect_signal("manage", ao_gerir)
     s:disconnect_signal("property::geometry", ao_mudar_geometria)
+    ouvintes_estado = {}
     cliente = nil
   end
 
