@@ -2,9 +2,9 @@
 
 local wibox = require("wibox")
 local geometria = require("src.theme.geometria_valhalla")
-local imagem = require("src.atoms.imagem")
 local painel = require("src.molecules.painel_valhalla")
 local lista = require("src.molecules.lista_valhalla")
+local observatorio_vis = require("src.molecules.observatorio_vis")
 
 
 -- § Posiciona uma composição pronta na zona exacta. A função não calcula
@@ -48,10 +48,11 @@ return function(opcoes)
   adicionar("calendario", "CALENDÁRIO", "calendario")
   adicionar("contrato", "CONTRATO DE HOJE", "contrato", modelo.data)
 
+  local observatorio = observatorio_vis { escala = escala }
   local painel_vis = painel {
     titulo = "VIS",
     direito = modelo.humor or "NEUTRA",
-    corpo = imagem { caminho = opcoes.retrato },
+    corpo = observatorio,
     escala = escala,
   }
   colocar(plano, painel_vis, "retrato", largura)
@@ -70,5 +71,6 @@ return function(opcoes)
   plano._sala_definir_estado_vis = function(_, estado)
     painel_vis._painel_direito:set_text(estado or "DESLIGADA")
   end
+  plano._sala_atualizar_vis = function(_, dado) observatorio:atualizar(dado) end
   return plano
 end
