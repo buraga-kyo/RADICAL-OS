@@ -55,6 +55,11 @@ return function(opcoes)
     escala = escala,
   }, "retrato", largura)
 
+  adicionar("preparo", "EM PREPARO", "preparo", modelo.cronometro)
+  adicionar("dialogo", "VIS", "dialogo", modelo.estado_da_vis)
+  adicionar("balcao", "O BALCÃO", "frentes", "1–7 DOSA")
+  adicionar("diario", "DIÁRIO DE BORDO", "diario", "90 DIAS")
+
   plano._sala_modelo = modelo
   plano._sala_adicionar = adicionar
   return plano
