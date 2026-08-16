@@ -81,6 +81,7 @@ local function build(opts)
     align        = opts.align or "left",
     valign       = opts.valign or "center",
     ellipsize    = opts.ellipsize or "end",
+    wrap         = opts.wrap or "word_char",
     forced_width = opts.forced_width,
     widget       = wibox.widget.textbox,
   }
