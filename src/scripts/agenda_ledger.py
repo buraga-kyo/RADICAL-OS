@@ -6,6 +6,7 @@ import json
 import math
 import os
 import secrets
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -150,6 +151,14 @@ def construir_evento(argumentos: argparse.Namespace) -> dict:
 def main() -> None:
     """Interpreta o comando append e devolve o evento confirmado."""
     dados = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    if len(sys.argv) > 1 and sys.argv[1] == "fold":
+        analise = argparse.ArgumentParser(description="Deriva o estado do ledger.")
+        analise.add_argument("fold")
+        analise.add_argument("--raiz", type=Path, default=dados / "radical/agenda")
+        argumentos = analise.parse_args()
+        estado = dobrar_eventos(ler_eventos(argumentos.raiz))
+        print(json.dumps(estado, ensure_ascii=False, sort_keys=True))
+        return
     analisador = argparse.ArgumentParser(description=__doc__)
     analisador.add_argument("append", choices=["append"])
     analisador.add_argument("--frente", required=True, choices=sorted(FRENTES))
