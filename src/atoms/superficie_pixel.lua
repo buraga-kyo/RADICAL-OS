@@ -14,14 +14,14 @@ local function construir(opcoes)
   local superficie = wibox.widget.base.make_widget()
 
   function superficie:draw(_, cr, largura, altura)
-    cr:set_source(gears.color(p.a(p.panel, 0.74)))
+    cr:set_source(gears.color(p.a(p.panel, p.alpha.panel)))
     cr:rectangle(0, 0, largura, altura)
     cr:fill()
     local aneis = {
       { escala, p.abyss },
       { escala * 2, realce },
-      { escala * 3, p.a(p.glow_core, 0.18) },
-      { escala * 4, p.a(p.glow_core, 0.09) },
+      { escala * 3, p.a(p.glow_core, p.alpha.graph_halo) },
+      { escala * 4, p.a(p.glow_core, p.alpha.chip_bg) },
     }
     for _, anel in ipairs(aneis) do
       cr:set_line_width(escala)
