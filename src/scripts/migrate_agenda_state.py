@@ -4,6 +4,7 @@
 import argparse
 import json
 import re
+import shutil
 from datetime import datetime
 from pathlib import Path
 
@@ -40,3 +41,34 @@ def formar_migracao(lua: Path, automacao: Path) -> dict:
                  "observado": {"lua_xp": xp_lua, "automacao_xp": xp_externo},
                  "escopo": "sistema"},
     }
+
+
+# § 3. A migração é uma ponte que se atravessa uma vez. Antes do passo, copia
+# ambos os livros; depois, recusa nova passagem se o ledger já contiver a marca.
+def main() -> None:
+    """Preserva as fontes e appende exactamente um evento de migração."""
+    dados = Path.home() / ".local/share/radical/agenda"
+    analisador = argparse.ArgumentParser(description=__doc__)
+    analisador.add_argument("--lua", type=Path, required=True)
+    analisador.add_argument("--automacao", type=Path, required=True)
+    analisador.add_argument("--raiz", type=Path, default=dados)
+    analisador.add_argument("--dry-run", action="store_true")
+    argumentos = analisador.parse_args()
+    existentes = ler_eventos(argumentos.raiz) if argumentos.raiz.exists() else []
+    if any(e["tipo"] == "migracao_estado" for e in existentes):
+        print(json.dumps({"estado": "já-migrado"}, ensure_ascii=False))
+        return
+    evento = formar_migracao(argumentos.lua, argumentos.automacao)
+    if argumentos.dry_run:
+        print(json.dumps({"estado": "simulação", "evento": evento}, ensure_ascii=False))
+        return
+    for fonte in (argumentos.lua, argumentos.automacao):
+        copia = fonte.with_name(fonte.name + ".pre-ledger")
+        if not copia.exists():
+            shutil.copy2(fonte, copia)
+    caminho = appender_evento(evento, argumentos.raiz)
+    print(json.dumps({"estado": "migrado", "caminho": str(caminho)}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
