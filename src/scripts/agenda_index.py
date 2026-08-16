@@ -4,6 +4,7 @@
 import json
 import os
 import sqlite3
+from datetime import date, timedelta
 from pathlib import Path
 
 try:
@@ -48,3 +49,20 @@ def reconstruir(ledger: Path, banco: Path) -> int:
     os.chmod(temporario, 0o600)
     os.replace(temporario, banco)
     return len(eventos)
+
+
+# § 2. Consulta somente sommas agrupadas, deixando nomes privados e metadata no
+# gabinete. A janella é recebida como data civil para que a prova seja repetível.
+def consultar_series(banco: Path, dias: int, fim: date | None = None) -> list[dict]:
+    """Retorna totais diários por frente e origem na janella solicitada."""
+    ultimo = fim or date.today()
+    primeiro = ultimo - timedelta(days=max(1, dias) - 1)
+    with sqlite3.connect(banco) as conexao:
+        linhas = conexao.execute(
+            """SELECT dia, frente, origem, SUM(valor), COUNT(*)
+               FROM eventos WHERE dia BETWEEN ? AND ?
+               GROUP BY dia, frente, origem ORDER BY dia, frente, origem""",
+            (primeiro.isoformat(), ultimo.isoformat()),
+        ).fetchall()
+    return [{"dia": r[0], "frente": r[1], "origem": r[2],
+             "valor": r[3], "eventos": r[4]} for r in linhas]
