@@ -36,6 +36,7 @@ class ProvaDialogo(unittest.TestCase):
 
     def tearDown(self):
         self.servidor.shutdown()
+        self.servidor.server_close()
 
     def test_limita_historico_e_retorna_texto(self):
         historico = [{"role": "user", "content": str(i)} for i in range(9)]
