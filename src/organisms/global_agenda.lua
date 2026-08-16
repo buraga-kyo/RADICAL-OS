@@ -1263,10 +1263,12 @@ return function(s)
     apply_positions()
     if not clock_timer.started then clock_timer:start() end
     overlay.visible = true
+    if s.vis_window then s.vis_window:start() end
   end
 
   local function hide()
     if not overlay.visible then return end
+    if s.vis_window then s.vis_window:stop() end
     overlay.visible = false
     gif_stop()
     if clock_timer.started then clock_timer:stop() end
