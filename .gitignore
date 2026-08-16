@@ -25,3 +25,4 @@ skills-lock.json
 # Estado runtime da GLOBAL AGENDA (escripto pelo organismo; nao versionar)
 src/assets/global_agenda_state.lua
 src/assets/global_agenda_state.lua.bak
+src/assets/global_agenda_state.lua.pre-ledger
