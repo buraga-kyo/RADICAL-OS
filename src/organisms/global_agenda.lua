@@ -1206,6 +1206,17 @@ return function(s)
     modelo = modelo_sala.formar(state, DATA, agenda_rules),
     retrato = CONFIG_DIR .. "src/assets/vis/neutra.png",
   }
+  local remover_estado_vis, remover_progresso_vis
+  if s.vis_window and s.vis_window.on_state then
+    remover_estado_vis = s.vis_window:on_state(function(estado)
+      sala:_sala_definir_estado_vis(estado)
+    end)
+  end
+  if s.vis_window and s.vis_window.on_progress then
+    remover_progresso_vis = s.vis_window:on_progress(function(dado)
+      sala:_sala_atualizar_vis(dado)
+    end)
+  end
   local sala_com_margem = wibox.widget {
     sala,
     top = dpi(GM.topbar_h or 48), bottom = dpi(GM.deck_h or 58),
@@ -1398,6 +1409,8 @@ return function(s)
   }
   function api:destroy()
     hide()
+    if remover_estado_vis then remover_estado_vis(); remover_estado_vis = nil end
+    if remover_progresso_vis then remover_progresso_vis(); remover_progresso_vis = nil end
     if alarm_timer.started then alarm_timer:stop() end
     s:disconnect_signal("property::geometry", recompor_geometria)
     tag.disconnect_signal("property::selected", ao_seleccionar_tag)

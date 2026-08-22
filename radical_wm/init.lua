@@ -238,6 +238,7 @@ awful.screen.connect_for_each_screen(
       classes = opcoes_vis.classes,
       cmd = opcoes_vis.cmd,
       marca = opcoes_vis.marca,
+      arquivo_log = opcoes_vis.arquivo_log,
       geometry = caixa_da_vis,
       tag = tag_da_agenda,
     })

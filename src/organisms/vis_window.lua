@@ -37,6 +37,7 @@
 
 local awful = require("awful")
 local gears = require("gears")
+local criar_observador = require("src.tools.observador_arranque_vis")
 
 -- Funcção auxiliar de Braga Us: verdadeiro se a cadeia `s` casa, sem distinguir
 -- caixa, com qualquer dos padrões do rol. Domínio: cadeia (ou nada) e rol de
@@ -55,6 +56,7 @@ return function(s, opts)
   local CLASSES = opts.classes or { "VIS" }
   local CMD     = opts.cmd
   local MARCA   = opts.marca or CMD
+  local MARCA_PGREP = MARCA and MARCA:gsub("([%w])", "[%1]", 1)
   local geometria = opts.geometry or function()
     local g = s.geometry
     return { x = g.x, y = g.y, width = g.width, height = g.height }
@@ -64,6 +66,50 @@ return function(s, opts)
   local cliente          -- o cliente vivo da VIS, se já apareceu
   local visivel = false  -- se o balcão está á vista (rege occultação)
   local a_erguer = false -- guarda contra invocação dupla durante o arranque
+  local a_encerrar = false
+  local pid_do_grupo
+  local estado = "DESLIGADA"
+  local ouvintes_estado = {}
+  local ouvintes_progresso = {}
+  local ultimo_progresso = { percentual = 0, fase = "DESLIGADA", texto = "", segundos = 0 }
+  local observador = criar_observador {
+    arquivo = assert(opts.arquivo_log, "registro de arranque da VIS ausente"),
+    ao_mudar = function(dado)
+      ultimo_progresso = dado
+      for _, ouvir in ipairs(ouvintes_progresso) do ouvir(dado) end
+    end,
+  }
+
+  -- Encerra somente a sessão criada para a VIS. TERM concede dous segundos
+  -- para o Electron gravar seu estado; KILL alcança filhos que não cooperem.
+  local function encerrar_grupo(grupo)
+    grupo = tonumber(grupo)
+    if not grupo or grupo < 2 or a_encerrar then return end
+    a_encerrar, a_erguer = true, false
+    local ordem = string.format(
+      "kill -TERM -- -%d 2>/dev/null; for n in 1 2 3 4; do "
+      .. "kill -0 -- -%d 2>/dev/null || exit 0; sleep .5; done; "
+      .. "kill -KILL -- -%d 2>/dev/null || true", grupo, grupo, grupo)
+    awful.spawn.easy_async_with_shell(ordem, function()
+      a_encerrar, pid_do_grupo = false, nil
+      if visivel then api:ensure_running() end
+    end)
+  end
+
+  -- Descobre o grupo pelo cliente adoptado após recarga do Awesome; em arranque
+  -- normal o próprio PID retornado pelo lançador já é o chefe da sessão.
+  local function encerrar(c)
+    if pid_do_grupo then encerrar_grupo(pid_do_grupo); return end
+    if not (c and c.valid and c.pid) then return end
+    awful.spawn.easy_async({ "ps", "-o", "pgid=", "-p", tostring(c.pid) },
+      function(saida) encerrar_grupo(saida:match("%d+")) end)
+  end
+
+  local function mudar_estado(novo)
+    if estado == novo then return end
+    estado = novo
+    for _, ouvir in ipairs(ouvintes_estado) do ouvir(novo) end
+  end
 
   -- Predicado público — o claustro o consulta antes de expulsar um cliente.
   function api:e_a_vis(c)
@@ -97,7 +143,14 @@ return function(s, opts)
     if tag_agenda then c:tags({ tag_agenda }) end
     assentar(c)
     c.hidden = not visivel
-    c:connect_signal("unmanage", function() if cliente == c then cliente = nil end end)
+    if visivel then observador:concluir() else observador:parar() end
+    mudar_estado(visivel and "PRONTA" or "DESLIGADA")
+    c:connect_signal("unmanage", function()
+      if cliente == c then
+        cliente = nil
+        mudar_estado(visivel and "ERRO" or "DESLIGADA")
+      end
+    end)
   end
 
   local function ao_gerir(c)
@@ -116,6 +169,30 @@ return function(s, opts)
   end
 
   function api:client() return (cliente and cliente.valid) and cliente or nil end
+  function api:state() return estado end
+  function api:on_state(ouvir)
+    if type(ouvir) ~= "function" then return end
+    ouvintes_estado[#ouvintes_estado + 1] = ouvir
+    ouvir(estado)
+    return function()
+      for indice, atual in ipairs(ouvintes_estado) do
+        if atual == ouvir then table.remove(ouvintes_estado, indice); return end
+      end
+    end
+  end
+
+  -- § Inscreve um ouvinte e entrega-lhe immediatamente o último retrato, de
+  -- sorte que a sala tardia não espere novo evento. Retorna o desligador exacto.
+  function api:on_progress(ouvir)
+    if type(ouvir) ~= "function" then return end
+    ouvintes_progresso[#ouvintes_progresso + 1] = ouvir
+    ouvir(ultimo_progresso)
+    return function()
+      for indice, atual in ipairs(ouvintes_progresso) do
+        if atual == ouvir then table.remove(ouvintes_progresso, indice); return end
+      end
+    end
+  end
 
   -- Ergue o programma sómente se não houver cliente nem processo. A prova de
   -- existência faz-se por `pgrep -f`, assynchrona — jámais io.popen.
@@ -123,27 +200,40 @@ return function(s, opts)
     if self:client() or a_erguer or not CMD then return end
     a_erguer = true
     awful.spawn.easy_async_with_shell(
-      string.format("pgrep -f %q >/dev/null 2>&1 && echo viva || echo morta", MARCA),
+      string.format("pgrep -f %q >/dev/null 2>&1 && echo viva || echo morta", MARCA_PGREP),
       function(saida)
         if saida:find("morta") then
-          awful.spawn.with_shell(CMD)
+          local arranque = string.format("(%s) > %q 2>&1", CMD, opts.arquivo_log)
+          pid_do_grupo = awful.spawn.with_shell(arranque)
         else
-          a_erguer = false -- já corre; o cliente há-de chegar pelo `manage`
+          a_erguer = false
+          gears.timer.start_new(1, function()
+            if visivel and not api:client() then api:ensure_running() end
+            return false
+          end)
         end
       end)
   end
 
   function api:start()
     visivel = true
+    mudar_estado("CARREGANDO")
+    observador:iniciar()
+    if a_encerrar then return end
     self:ensure_running()
     local c = self:client()
-    if c then c.hidden = false; assentar(c) end
+    if c then
+      c.hidden = false; assentar(c); observador:concluir(); mudar_estado("PRONTA")
+    end
   end
 
   function api:stop()
     visivel = false
+    mudar_estado("DESLIGADA")
+    observador:parar()
     local c = self:client()
-    if c then c.hidden = true end   -- o Electron suspende a pintura; CPU zero
+    if c then c.hidden = true end
+    encerrar(c)
   end
 
   local function ao_mudar_geometria() if visivel then assentar(cliente) end end
@@ -153,6 +243,8 @@ return function(s, opts)
     self:stop()
     client.disconnect_signal("manage", ao_gerir)
     s:disconnect_signal("property::geometry", ao_mudar_geometria)
+    ouvintes_estado = {}
+    ouvintes_progresso = {}
     cliente = nil
   end
 
