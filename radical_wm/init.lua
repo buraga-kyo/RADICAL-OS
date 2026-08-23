@@ -214,13 +214,6 @@ awful.screen.connect_for_each_screen(
     -- ao signal property::selected e só se manifesta na tag homónima; nas
     -- demais áreas de trabalho tudo permanece tal e qual está. -----
     if s.game_mode and s.game_mode.destroy then s.game_mode:destroy() end
-    local nome_da_agenda = (user_vars.global_agenda and user_vars.global_agenda.tag)
-      or "GLOBAL AGENDA"
-    local function tag_da_agenda()
-      for _, etiqueta in ipairs(s.tags) do
-        if etiqueta.name == nome_da_agenda then return etiqueta end
-      end
-    end
     if s.global_agenda and s.global_agenda.destroy then s.global_agenda:destroy() end
     s.global_agenda = require("src.organisms.global_agenda")(s)
 
