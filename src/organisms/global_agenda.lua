@@ -1204,19 +1204,7 @@ return function(s)
   local sala = sala_valhalla {
     largura = W,
     modelo = modelo_sala.formar(state, DATA, agenda_rules),
-    retrato = CONFIG_DIR .. "src/assets/vis/neutra.png",
   }
-  local remover_estado_vis, remover_progresso_vis
-  if s.vis_window and s.vis_window.on_state then
-    remover_estado_vis = s.vis_window:on_state(function(estado)
-      sala:_sala_definir_estado_vis(estado)
-    end)
-  end
-  if s.vis_window and s.vis_window.on_progress then
-    remover_progresso_vis = s.vis_window:on_progress(function(dado)
-      sala:_sala_atualizar_vis(dado)
-    end)
-  end
   local sala_com_margem = wibox.widget {
     sala,
     top = dpi(GM.topbar_h or 48), bottom = dpi(GM.deck_h or 58),
@@ -1274,12 +1262,10 @@ return function(s)
     apply_positions()
     if not clock_timer.started then clock_timer:start() end
     overlay.visible = true
-    if s.vis_window then s.vis_window:start() end
   end
 
   local function hide()
     if not overlay.visible then return end
-    if s.vis_window then s.vis_window:stop() end
     overlay.visible = false
     gif_stop()
     if clock_timer.started then clock_timer:stop() end
@@ -1348,11 +1334,6 @@ return function(s)
   local function ao_receber_cliente(t, c)
     if t.screen ~= s or t.name ~= TAG_NAME then return end
     if c.sticky then return end
-    -- (d) A VIS é a ÚNICA moradora legítima d'este claustro. Ella não é figura
-    -- pintada por esta Casa, mas programma vivo em janella própria (vide
-    -- src/organisms/vis_window.lua), e o balcão a encaixa na zona do retrato.
-    -- Expulsá-la seria expulsar a personagem do seu próprio bar. — Braga Us.
-    if s.vis_window and s.vis_window:e_a_vis(c) then return end
     gears.timer.delayed_call(function()
       if not c.valid then return end
       -- ainda mora na agenda? (pode já ter sido movido n'este meio tempo)
@@ -1409,8 +1390,6 @@ return function(s)
   }
   function api:destroy()
     hide()
-    if remover_estado_vis then remover_estado_vis(); remover_estado_vis = nil end
-    if remover_progresso_vis then remover_progresso_vis(); remover_progresso_vis = nil end
     if alarm_timer.started then alarm_timer:stop() end
     s:disconnect_signal("property::geometry", recompor_geometria)
     tag.disconnect_signal("property::selected", ao_seleccionar_tag)
