@@ -10,8 +10,6 @@ function M.formar(estado, dados, regras)
   local hoje = os.date("%d/%m/%Y")
   local modelo = {
     data = hoje,
-    humor = "NEUTRA",
-    estado_da_vis = "CARREGANDO",
     cronometro = "25:00",
     capital = {
       { texto = "MOEDAS", detalhe = tostring(moedas) },
@@ -26,7 +24,7 @@ function M.formar(estado, dados, regras)
     calendario = {
       { texto = "HOJE", detalhe = hoje },
     },
-    contrato = {}, preparo = {}, dialogo = {}, frentes = {}, diario = {},
+    contrato = {}, preparo = {}, frentes = {}, diario = {},
   }
   for indice = 1, math.min(3, #(dados.quests or {})) do
     local missao = dados.quests[indice]
@@ -38,7 +36,6 @@ function M.formar(estado, dados, regras)
   local proxima = regras.proxima_missao(dados.quests or {})
   modelo.preparo = {{ texto = proxima and proxima.name or "BRIEFING PENDENTE",
                       detalhe = proxima and proxima.time or "--:--" }}
-  modelo.dialogo = {{ texto = "VIS ▸", detalhe = "BRIEFING INICIAL PENDENTE" }}
   for _, habito in ipairs(dados.habits or {}) do
     modelo.frentes[#modelo.frentes + 1] = { texto = habito.name, detalhe = "0" }
   end
