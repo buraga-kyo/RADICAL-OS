@@ -93,28 +93,6 @@ user_vars = {
   },
 
   -- ─────────────────────────────────────────────────────────────────────────
-  -- DA VIS — a assistente que mora no balcão da GLOBAL AGENDA. Não é figura
-  -- pintada por esta Casa: é PROGRAMMA VIVO (o AIRI, bifurcado e rebaptizado,
-  -- em ~/Documentos/airi), com cérebro no ollama. Vide src/organisms/vis_window.lua.
-  -- ─────────────────────────────────────────────────────────────────────────
-  vis = {
-    -- WM_CLASS (ou instance) por que o gerenciador a reconhece. O nome vem do
-    -- `app.setName('VIS')` do processo principal do Electron, fixado antes do
-    -- evento `ready`. Em modo de desenvolvimento o Electron pode annunciar-se
-    -- por outro nome; por isso o rol admitte mais de um padrão.
-    classes = { "VIS" },
-    -- Linha que a ergue. O lançador constrói ante fonte nova e, nas entradas
-    -- seguintes, executa directamente o artefacto conservado em disco.
-    cmd     = "export PATH=" .. home .. "/.npm-global/bin:$PATH && "
-      .. home .. "/.config/awesome/src/scripts/vis_runtime.sh "
-      .. home .. "/Documentos/airi",
-    -- Padrão do `pgrep -f` que prova se o processo já corre (guarda contra
-    -- erguer duas VIS).
-    marca   = "stage-tamagotchi",
-    arquivo_log = home .. "/.cache/awesome/vis_boot.log",
-  },
-
-  -- ─────────────────────────────────────────────────────────────────────────
   -- DO GAME MODE — a GLOBAL AGENDA vestida de systema pleno (vide
   -- src/organisms/game_mode.lua): barra grande ao topo, deck de telemetria
   -- grande ao rodapé, gráficos rolando por fase sub-amostra. Tudo aqui SÓ
